@@ -1,8 +1,8 @@
 "use client";
 
-import React, { Suspense, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LogOut,
   ArrowRight,
@@ -42,19 +42,9 @@ export function useHeaderUtility() {
   return useContext(HeaderUtilityContext);
 }
 
-function VaultCatSync({ onChange }: { onChange: (cat: string | null) => void }) {
-  const searchParams = useSearchParams();
-  const cat = searchParams.get("cat");
-  useEffect(() => {
-    onChange(cat);
-  }, [cat, onChange]);
-  return null;
-}
-
 export function AppShell({ user: propUser, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const [activeVaultCat, setActiveVaultCat] = useState<string | null>(null);
   const {
     user: ctxUser,
     activePersonaKey,
@@ -98,8 +88,6 @@ export function AppShell({ user: propUser, children }: AppShellProps) {
       ? notifications
       : notifications.filter((n) => n.recipient_nip === user.nip);
 
-  const isSkpRailActive = pathname === "/vault" && activeVaultCat === "yearly";
-
   // Exact prototype rail icons & SVG strokes (stroke="#27272b" / currentColor, strokeWidth 1.8)
   const navItems = useMemo<
     {
@@ -131,7 +119,7 @@ export function AppShell({ user: propUser, children }: AppShellProps) {
         id: "brankas",
         href: "/vault",
         label: "Brankas",
-        isActive: pathname === "/vault" && !isSkpRailActive,
+        isActive: pathname === "/vault" || pathname.startsWith("/vault/"),
         icon: (
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
             <path d="M3 7h6l2 2h10v10H3z" />
@@ -168,18 +156,6 @@ export function AppShell({ user: propUser, children }: AppShellProps) {
         show: user.role === "SUPERADMIN" || user.role === "VERIFIKATOR_BKPSDM",
       },
       {
-        id: "skp",
-        href: "/vault?cat=yearly",
-        label: "SKP Tahunan",
-        isActive: isSkpRailActive,
-        icon: (
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <path d="M5 20v-6M12 20V5M19 20v-10" />
-          </svg>
-        ),
-        show: true,
-      },
-      {
         id: "admin",
         href: "/admin",
         label: "Pengaturan Sistem",
@@ -188,7 +164,7 @@ export function AppShell({ user: propUser, children }: AppShellProps) {
         show: user.role === "SUPERADMIN",
       },
     ],
-    [pathname, isSkpRailActive, user.role, user.status_kepegawaian]
+    [pathname, user.role, user.status_kepegawaian]
   );
 
   const searchHits: QuickHit[] = useMemo(() => {
@@ -254,11 +230,11 @@ export function AppShell({ user: propUser, children }: AppShellProps) {
   const headerUtilityValue = useMemo<HeaderUtilityValue>(
     () => ({
       renderSearchAndBell: () => (
-        <div className="flex items-center gap-3 flex-1 lg:flex-initial justify-end min-w-0">
+        <div className="flex items-center gap-2.5 sm:gap-3 w-full lg:w-auto justify-end min-w-0">
           <form
             onSubmit={handleSearchSubmit}
             role="search"
-            className="relative flex items-center gap-1.5 bg-white rounded-full p-[5px] flex-1 sm:flex-initial sm:w-[360px] lg:w-[420px] min-w-0"
+            className="relative flex items-center gap-1.5 bg-white rounded-full p-[5px] flex-1 lg:flex-initial lg:w-[clamp(320px,28dvw,460px)] min-w-0"
           >
             <label htmlFor="global-search-input" className="sr-only">
               Cari layanan atau dokumen
@@ -337,35 +313,50 @@ export function AppShell({ user: propUser, children }: AppShellProps) {
 
   return (
     <HeaderUtilityContext.Provider value={headerUtilityValue}>
-      <Suspense fallback={null}>
-        <VaultCatSync onChange={setActiveVaultCat} />
-      </Suspense>
-      <div className="w-full min-h-[100dvh] bg-[#f1f1f3] text-[#232327] p-4 sm:p-6 lg:p-7 flex flex-col lg:flex-row items-start gap-5 lg:gap-6">
-        {/* 1. Rail Ikon Kiri Identik Desain Contoh (64px wide) */}
-        <aside className="w-full lg:w-16 shrink-0 flex flex-row lg:flex-col items-center justify-between lg:justify-start gap-4 lg:gap-[22px] lg:sticky lg:top-7">
-          <Link
-            href="/dashboard"
-            aria-label="SI-UKP Beranda"
-            title="SI-UKP & Brankas ASN"
-            className="w-11 h-11 flex items-center justify-center shrink-0"
-          >
-            <svg
-              aria-hidden="true"
-              width="44"
-              height="44"
-              viewBox="0 0 44 44"
-              fill="none"
-              stroke="#27272b"
-              strokeWidth="5"
-              strokeLinecap="round"
+      <div className="w-full max-w-[2200px] mx-auto min-h-[100dvh] bg-[#f1f1f3] text-[#232327] px-[max(0.875rem,env(safe-area-inset-left,0px))] pr-[max(0.875rem,env(safe-area-inset-right,0px))] py-[max(0.875rem,env(safe-area-inset-top,0px))] sm:p-[clamp(1.25rem,1.8dvw,2.25rem)] flex flex-col lg:flex-row items-stretch lg:items-start gap-4 sm:gap-5 lg:gap-6">
+        {/* 1. Rail Ikon Kiri (Baris Rapi di Ponsel/Tablet -> Rail Vertikal Sticky di Desktop/iMac) */}
+        <aside className="w-full lg:w-16 shrink-0 flex flex-col items-stretch lg:items-center gap-3 lg:gap-[22px] lg:sticky lg:top-7">
+          <div className="flex items-center justify-between lg:justify-center w-full">
+            <Link
+              href="/dashboard"
+              aria-label="SI-UKP Beranda"
+              title="SI-UKP & Brankas ASN"
+              className="flex items-center gap-2.5 lg:justify-center shrink-0"
             >
-              <path d="M10 30l12-9 12 9M10 21l12-9 12 9" />
-            </svg>
-          </Link>
+              <svg
+                aria-hidden="true"
+                width="40"
+                height="40"
+                viewBox="0 0 44 44"
+                fill="none"
+                stroke="#27272b"
+                strokeWidth="5"
+                strokeLinecap="round"
+                className="w-9 h-9 lg:w-11 lg:h-11"
+              >
+                <path d="M10 30l12-9 12 9M10 21l12-9 12 9" />
+              </svg>
+              <span className="lg:hidden text-[15px] font-bold text-[#232327] tracking-tight">
+                SI-UKP
+              </span>
+            </Link>
+
+            {/* Tombol Keluar untuk Mobile/Tablet (di kanan baris atas rail) */}
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Keluar & Ganti Akun"
+              title="Keluar & Ganti Akun"
+              className="lg:hidden min-h-[44px] px-3.5 rounded-full bg-white flex items-center justify-center gap-1.5 shrink-0 text-[#5e5e66] hover:bg-[#fbdcd5] hover:text-[#8a2413] text-xs font-bold transition"
+            >
+              <LogOut className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
+              <span>Keluar</span>
+            </button>
+          </div>
 
           <nav
             aria-label="Layanan"
-            className="bg-white rounded-full p-2 flex flex-row lg:flex-col items-center gap-2 overflow-x-auto single-row-scroll max-w-full"
+            className="w-full lg:w-16 bg-white rounded-full p-1.5 sm:p-2 flex flex-row lg:flex-col items-center justify-evenly lg:justify-start gap-1 sm:gap-2 overflow-x-auto single-row-scroll"
           >
             {navItems
               .filter((item) => item.show)
@@ -378,8 +369,8 @@ export function AppShell({ user: propUser, children }: AppShellProps) {
                   aria-current={item.isActive ? "page" : undefined}
                   className={
                     item.isActive
-                      ? "w-12 h-12 rounded-full flex items-center justify-center shrink-0 bg-[#f7d530] text-[#232327] transition"
-                      : "w-12 h-12 rounded-full flex items-center justify-center shrink-0 bg-transparent text-[#3d3d44] hover:bg-[#f1f1f3] transition"
+                      ? "w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shrink-0 bg-[#f7d530] text-[#232327] transition"
+                      : "w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shrink-0 bg-transparent text-[#3d3d44] hover:bg-[#f1f1f3] transition"
                   }
                 >
                   {item.icon}
@@ -391,7 +382,7 @@ export function AppShell({ user: propUser, children }: AppShellProps) {
               onClick={() => openWelcomeFlow()}
               aria-label="Alur pengajuan"
               title="Alur pengajuan"
-              className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 transition ${
+              className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shrink-0 transition ${
                 welcomeFlowOpen
                   ? "bg-[#f7d530] text-[#232327]"
                   : "bg-transparent text-[#3d3d44] hover:bg-[#f1f1f3]"
@@ -418,8 +409,8 @@ export function AppShell({ user: propUser, children }: AppShellProps) {
               aria-current={pathname === "/onboarding" ? "page" : undefined}
               className={
                 pathname === "/onboarding"
-                  ? "w-12 h-12 rounded-full flex items-center justify-center shrink-0 bg-[#f7d530] text-[#232327] transition"
-                  : "w-12 h-12 rounded-full flex items-center justify-center shrink-0 bg-transparent text-[#3d3d44] hover:bg-[#f1f1f3] transition"
+                  ? "w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shrink-0 bg-[#f7d530] text-[#232327] transition"
+                  : "w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shrink-0 bg-transparent text-[#3d3d44] hover:bg-[#f1f1f3] transition"
               }
             >
               <svg
@@ -437,12 +428,13 @@ export function AppShell({ user: propUser, children }: AppShellProps) {
             </Link>
           </nav>
 
+          {/* Tombol Keluar untuk Desktop/iMac */}
           <button
             type="button"
             onClick={handleLogout}
             aria-label="Keluar & Ganti Akun"
             title="Keluar & Ganti Akun"
-            className="w-12 h-12 rounded-full bg-white flex items-center justify-center shrink-0 text-[#5e5e66] hover:bg-[#fbdcd5] hover:text-[#8a2413] transition"
+            className="hidden lg:flex w-12 h-12 rounded-full bg-white items-center justify-center shrink-0 text-[#5e5e66] hover:bg-[#fbdcd5] hover:text-[#8a2413] transition"
           >
             <LogOut className="w-[19px] h-[19px]" strokeWidth={1.8} aria-hidden="true" />
           </button>

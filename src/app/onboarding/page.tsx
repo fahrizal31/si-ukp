@@ -170,29 +170,29 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {/* 4 Kartu KPI Profil (Persis template isProfil: 3 Putih + 1 Kuning #f7d530) */}
-            <div className="flex flex-wrap gap-4">
-              <div className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327]">
+            {/* 4 Kartu KPI Profil (Responsif Ponsel -> iMac) */}
+            <div className="fluid-kpi-row">
+              <div className="min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327]">
                 <div className="text-[13px] text-[#5e5e66]">Golongan</div>
                 <div className="flex justify-between items-baseline gap-2 mt-1.5">
                   <strong className="text-[24px] font-bold">{selectedRank?.kode_golongan ?? "-"}</strong>
                   <span className="text-[13px] text-[#5e5e66]">{selectedRank?.nama_pangkat ?? ""}</span>
                 </div>
               </div>
-              <div className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327]">
+              <div className="min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327]">
                 <div className="text-[13px] text-[#5e5e66]">TMT</div>
                 <strong className="block mt-1.5 text-[24px] font-bold tabular-nums">
                   {tmtPangkat || "-"}
                 </strong>
               </div>
-              <div className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327]">
+              <div className="min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327]">
                 <div className="text-[13px] text-[#5e5e66]">Pendidikan</div>
                 <div className="flex justify-between items-baseline gap-2 mt-1.5">
                   <strong className="text-[24px] font-bold">{selectedEdu?.kode_pendidikan ?? "-"}</strong>
                   <span className="text-[13px] text-[#5e5e66]">Maks. {maxRankObj?.kode_golongan ?? "-"}</span>
                 </div>
               </div>
-              <div className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-[#f7d530] text-[#232327]">
+              <div className="min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-[#f7d530] text-[#232327]">
                 <div className="text-[13px] text-[#232327]">Status data</div>
                 <strong className="block mt-1.5 text-[24px] font-bold">
                   {user.is_profile_verified ? "Terverifikasi" : needsCompletion ? "Belum lengkap" : "Siap cek"}

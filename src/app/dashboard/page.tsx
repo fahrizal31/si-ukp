@@ -201,13 +201,13 @@ export default function DashboardPage() {
         }
       />
 
-      <div className="flex flex-col gap-4 pb-6">
-        {/* ROW 1 — 4 KPI Cards (Persis flex 1 1 220px, min-h 100px, radius 20px) */}
-        <div className="flex flex-wrap gap-4">
+      <div className="flex flex-col gap-4 pb-6 cq-panel">
+        {/* ROW 1 — 4 KPI Cards (Responsif Ponsel -> Tablet -> Desktop -> iMac) */}
+        <div className="fluid-kpi-row">
           <button
             type="button"
             onClick={() => router.push("/vault")}
-            className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327] flex items-center justify-between gap-3 text-left transition hover:brightness-95 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(35,35,39,0.12)]"
+            className="min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327] flex items-center justify-between gap-3 text-left transition hover:brightness-95 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(35,35,39,0.12)]"
           >
             <span>
               <span className="block text-[13px] text-[#5e5e66]">Dokumen terverifikasi</span>
@@ -229,7 +229,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => router.push(operatorMetrics ? operatorMetrics.href : isPns ? "/kp" : "/vault")}
-            className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327] flex items-center justify-between gap-3 text-left transition hover:brightness-95 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(35,35,39,0.12)]"
+            className="min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327] flex items-center justify-between gap-3 text-left transition hover:brightness-95 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(35,35,39,0.12)]"
           >
             <span>
               <span className="block text-[13px] text-[#5e5e66]">
@@ -251,7 +251,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => router.push("/vault?cat=yearly")}
-            className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327] flex items-center justify-between gap-3 text-left transition hover:brightness-95 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(35,35,39,0.12)]"
+            className="min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327] flex items-center justify-between gap-3 text-left transition hover:brightness-95 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(35,35,39,0.12)]"
           >
             <span>
               <span className="block text-[13px] text-[#5e5e66]">SKP terverifikasi</span>
@@ -283,7 +283,7 @@ export default function DashboardPage() {
                       : "/vault"
               )
             }
-            className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-[#f7d530] text-[#232327] flex items-center justify-between gap-3 text-left transition hover:brightness-95 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(35,35,39,0.12)]"
+            className="min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-[#f7d530] text-[#232327] flex items-center justify-between gap-3 text-left transition hover:brightness-95 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(35,35,39,0.12)]"
           >
             <span>
               <span className="block text-[13px] text-[#232327]">
@@ -311,9 +311,9 @@ export default function DashboardPage() {
           </button>
         </div>
 
-        {/* ROW 2 — Usulan Periode (flex 2 1 520px) + Kesiapan Berkas SVG (1 1 240px) + Profil Card (1 1 240px) */}
-        <div className="flex flex-wrap gap-4">
-          <section className="flex-[2_1_520px] min-w-0 bg-white rounded-[20px] p-[22px]">
+        {/* ROW 2 — Usulan Periode (6 cols) + Kesiapan Berkas SVG (3 cols) + Profil Card (3 cols) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4">
+          <section className="md:col-span-2 xl:col-span-6 min-w-0 bg-white rounded-[20px] p-5 sm:p-[22px]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-[18px] font-bold text-[#232327]">
                 {isPns
@@ -338,7 +338,7 @@ export default function DashboardPage() {
 
             {isPns ? (
               <>
-                <ol className="grid grid-cols-6 list-none m-0 p-0">
+                <ol className="grid grid-cols-3 sm:grid-cols-6 gap-y-4 sm:gap-y-0 list-none m-0 p-0">
                   {kpSteps.map((step, idx) => {
                     const isError = (st === "BTS_BKN" || st === "TMS") && idx === 4;
                     const active = myActiveProposal ? idx <= stageIndex : idx === 0;
@@ -426,8 +426,8 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          {/* Card 2B: Kesiapan Berkas SVG Gauge (Identik viewBox 0 0 200 115, strokeWidth 26) */}
-          <section className="flex-[1_1_240px] min-w-0 bg-white rounded-[20px] p-[22px] flex flex-col items-center justify-between text-center gap-3">
+          {/* Card 2B: Kesiapan Berkas SVG Gauge */}
+          <section className="xl:col-span-3 min-w-0 bg-white rounded-[20px] p-5 sm:p-[22px] flex flex-col items-center justify-between text-center gap-3">
             <h2 className="m-0 text-[18px] font-bold text-[#232327] self-start">
               Kesiapan berkas
             </h2>
@@ -470,7 +470,7 @@ export default function DashboardPage() {
           </section>
 
           {/* Card 2C: Profil Ringkas (72x72 #fbe57a, 20px bold values) */}
-          <section className="flex-[1_1_240px] min-w-0 bg-white rounded-[20px] p-[22px] flex flex-col items-center text-center gap-1.5">
+          <section className="xl:col-span-3 min-w-0 bg-white rounded-[20px] p-5 sm:p-[22px] flex flex-col items-center text-center gap-1.5">
             <div
               aria-hidden="true"
               className="w-[72px] h-[72px] rounded-full bg-[#fbe57a] text-[#232327] flex items-center justify-center font-bold text-[22px]"
@@ -515,10 +515,10 @@ export default function DashboardPage() {
           </section>
         </div>
 
-        {/* ROW 3 — Perbaikan Berkas BKN + Stacked Tray (2 1 520px) + Dokumen Terkini (1 1 240px) + Antrean Tindakan (1 1 240px) */}
-        <div className="flex flex-wrap gap-4">
+        {/* ROW 3 — Perbaikan Berkas BKN + Stacked Tray (6 cols) + Dokumen Terkini (3 cols) + Antrean Tindakan (3 cols) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4">
           {/* Card 3A: Two-Column Split inside White Bento Card */}
-          <section className="flex-[2_1_520px] min-w-0 bg-white rounded-[20px] p-[22px] flex flex-wrap gap-5 items-center">
+          <section className="md:col-span-2 xl:col-span-6 min-w-0 bg-white rounded-[20px] p-5 sm:p-[22px] flex flex-col sm:flex-row gap-5 items-stretch sm:items-center">
             <div className="flex-[1_1_220px]">
               <h2 className="m-0 text-[18px] font-bold text-[#232327]">
                 {operatorMetrics
@@ -563,15 +563,15 @@ export default function DashboardPage() {
             {/* Right Recessed #ececef Tray with 3 Stacked Layered Cards */}
             <div
               aria-hidden="true"
-              className="flex-[1_1_240px] bg-[#ececef] rounded-[16px] px-[26px] py-[22px] flex flex-col"
+              className="flex-1 min-w-0 sm:min-w-[230px] bg-[#ececef] rounded-[16px] px-4 sm:px-[26px] py-5 sm:py-[22px] flex flex-col"
             >
-              <div className="px-4 py-3.5 rounded-[12px] bg-[#fbe57a] text-[13px] font-bold text-[#232327] mx-[18px] -mb-1.5">
+              <div className="px-3.5 sm:px-4 py-3 rounded-[12px] bg-[#fbe57a] text-[13px] font-bold text-[#232327] mx-3 sm:mx-[18px] -mb-1.5 truncate">
                 {personalVaultDocs[3]?.nama_doc ?? "SK KP III/c"} · terverifikasi
               </div>
-              <div className="relative px-4 py-3.5 rounded-[12px] bg-[#f7d530] text-[13px] font-bold text-[#232327] mx-[9px] -mb-1.5">
+              <div className="relative px-3.5 sm:px-4 py-3 rounded-[12px] bg-[#f7d530] text-[13px] font-bold text-[#232327] mx-1.5 sm:mx-[9px] -mb-1.5 truncate">
                 {personalVaultDocs[1]?.nama_doc ?? "SKP 2025"} · menunggu
               </div>
-              <div className="relative px-4 pt-[18px] pb-[26px] rounded-[12px] bg-[#232327] text-white text-[14px] font-bold">
+              <div className="relative px-3.5 sm:px-4 pt-4 pb-6 rounded-[12px] bg-[#232327] text-white text-[14px] font-bold">
                 {personalVaultDocs[0]?.nama_doc ?? "PAK Konversi Fungsional"}
                 <br />
                 <span className="font-normal text-[13px] text-white/90">
@@ -582,7 +582,7 @@ export default function DashboardPage() {
           </section>
 
           {/* Card 3B: Dokumen Terkini (3 items with left 4px bar + badge BELOW title) */}
-          <section className="flex-[1_1_240px] min-w-0 bg-white rounded-[20px] p-[22px] flex flex-col">
+          <section className="xl:col-span-3 min-w-0 bg-white rounded-[20px] p-5 sm:p-[22px] flex flex-col">
             <h2 className="m-0 mb-3 text-[18px] font-bold text-[#232327]">Dokumen terkini</h2>
 
             <div className="flex-1">
@@ -637,7 +637,7 @@ export default function DashboardPage() {
           </section>
 
           {/* Card 3C: Antrean Tindakan (#232327 Dark Card, #f7d530 index, #34343a rows) */}
-          <section className="flex-[1_1_240px] min-w-0 bg-[#232327] text-white rounded-[20px] p-[22px]">
+          <section className="xl:col-span-3 min-w-0 bg-[#232327] text-white rounded-[20px] p-5 sm:p-[22px]">
             <h2 className="m-0 text-[18px] font-bold text-white">Antrean tindakan</h2>
             <p className="mt-1 mb-1.5 text-[13px] text-[#c9c9d0]">Urut dari yang paling mendesak</p>
 

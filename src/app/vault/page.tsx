@@ -518,12 +518,12 @@ export default function VaultPage() {
             style={{ viewTransitionName: "vault-master-panel" }}
             className="flex flex-col gap-4 wide-pane-reveal pb-6"
           >
-            {/* 1. 4 Kartu KPI Kanvas Utama (3 Putih + 1 Kuning #f7d530 — persis template isBrankas) */}
-            <div className="flex flex-wrap gap-4">
+            {/* 1. 4 Kartu KPI Kanvas Utama (Responsif Ponsel -> iMac) */}
+            <div className="fluid-kpi-row">
               <button
                 type="button"
                 onClick={() => setStatusFilter("all")}
-                className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327] text-left transition hover:brightness-95"
+                className="min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327] text-left transition hover:brightness-95"
               >
                 <div className="text-[13px] text-[#5e5e66]">Total dokumen</div>
                 <div className="flex justify-between items-baseline gap-2 mt-1.5">
@@ -535,7 +535,7 @@ export default function VaultPage() {
               <button
                 type="button"
                 onClick={() => setStatusFilter(statusFilter === "verified" ? "all" : "verified")}
-                className={`flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327] text-left transition hover:brightness-95 ${
+                className={`min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327] text-left transition hover:brightness-95 ${
                   statusFilter === "verified" ? "ring-2 ring-[#27272b]" : ""
                 }`}
               >
@@ -549,7 +549,7 @@ export default function VaultPage() {
               <button
                 type="button"
                 onClick={() => setStatusFilter(statusFilter === "unverified" ? "all" : "unverified")}
-                className={`flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327] text-left transition hover:brightness-95 ${
+                className={`min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327] text-left transition hover:brightness-95 ${
                   statusFilter === "unverified" ? "ring-2 ring-[#27272b]" : ""
                 }`}
               >
@@ -563,7 +563,7 @@ export default function VaultPage() {
               <button
                 type="button"
                 onClick={() => setStatusFilter(statusFilter === "rejected" ? "all" : "rejected")}
-                className={`flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-[#f7d530] text-[#232327] text-left transition hover:brightness-95 ${
+                className={`min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-[#f7d530] text-[#232327] text-left transition hover:brightness-95 ${
                   statusFilter === "rejected" ? "ring-2 ring-[#232327]" : ""
                 }`}
               >
@@ -830,7 +830,7 @@ export default function VaultPage() {
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
+              <div className="bento-cards-grid">
                 {filteredDocs.map((doc) => {
                   const actionMeta = singleActionLabel(doc);
                   const isVerified =

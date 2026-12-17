@@ -52,13 +52,13 @@ export function PageHeaderBar({
   return (
     <header className="pt-1 pb-4">
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex-1 basis-[280px]">
-            <h1 className="text-[26px] font-medium text-[#232327] tracking-[-0.02em] leading-tight">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="fluid-h1 font-medium text-[#232327] tracking-[-0.02em] leading-tight">
               {title}
             </h1>
             {subtitle && (
-              <p className="text-[13px] text-[#5e5e66] mt-1">{subtitle}</p>
+              <p className="text-[13px] sm:text-sm text-[#5e5e66] mt-1">{subtitle}</p>
             )}
           </div>
 

@@ -134,8 +134,15 @@ export default function KpWizardPage() {
   const myProposals = proposals.filter((p) => p.nip === user.nip);
 
   const [activeTab, setActiveTab] = useState<KpWorkspaceTab>("wizard");
+  const [kpStep, setKpStep] = useState<0 | 1 | 2 | 3>(0);
   const [selectedPeriodId, setSelectedPeriodId] = useState("2027-05");
-  const [selectedJalur, setSelectedJalur] = useState<JalurKp | null>(null);
+  const [selectedJalur, setSelectedJalur] = useState<JalurKp | null>(
+    user.jenis_jabatan === "STRUKTURAL"
+      ? "STRUKTURAL"
+      : user.jenis_jabatan === "PELAKSANA"
+        ? "REGULER"
+        : "FUNGSIONAL"
+  );
   const [isNaikJenjang, setIsNaikJenjang] = useState(true);
   const [orChoice, setOrChoice] = useState<"A" | "B">("A");
   const [selectedVaultDocMap, setSelectedVaultDocMap] = useState<Record<string, string>>({});
@@ -292,23 +299,14 @@ export default function KpWizardPage() {
   function handleSelectJalur(jalurId: JalurKp) {
     const tile = JALUR_TILES.find((j) => j.id === jalurId);
     if (tile?.disabled) return;
-    runSmoothTransition(() => {
-      setSelectedJalur(jalurId);
-      setOrChoice("A");
-      setSelectedVaultDocMap({});
-      if (jalurId === "FUNGSIONAL") {
-        setIsNaikJenjang(
-          isFungsionalRankJenjangChange(currentRankKode, nextRank.kode_golongan),
-        );
-      }
-    }, wizardDetailRef);
-  }
-
-  function handleClearJalur() {
-    runSmoothTransition(() => {
-      setSelectedJalur(null);
-      setSelectedVaultDocMap({});
-    });
+    setSelectedJalur(jalurId);
+    setOrChoice("A");
+    setSelectedVaultDocMap({});
+    if (jalurId === "FUNGSIONAL") {
+      setIsNaikJenjang(
+        isFungsionalRankJenjangChange(currentRankKode, nextRank.kode_golongan),
+      );
+    }
   }
 
   function handleSaveOrSubmit(isSubmit: boolean) {
@@ -488,319 +486,153 @@ export default function KpWizardPage() {
         ]}
       />
 
-      {/* TAB 1: PENGAJUAN BARU — BENTO KANVAS #f1f1f3 (IDENTIK PROTOTIPE isKp) */}
+      {/* TAB 1: PENGAJUAN BARU — SLIDE BERJENJANG 4 TAHAP PENUH LEBAR */}
       {activeTab === "wizard" && (
-        <section className="flex-1 cq-panel">
-          <div
-            style={{ viewTransitionName: "kp-master-panel" }}
-            className="flex flex-col gap-4 wide-pane-reveal pb-6"
-          >
-            {/* 4 Kartu KPI Usul KP (3 Putih + 1 Kuning #f7d530) */}
-            <div className="flex flex-wrap gap-4">
-              <div className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327]">
-                <div className="text-[13px] text-[#5e5e66]">Periode dipilih</div>
-                <strong className="block mt-1.5 text-[24px] font-bold leading-tight">
-                  {selectedPeriod.label.replace("Periode ", "")}
-                </strong>
-              </div>
-              <div className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327]">
-                <div className="text-[13px] text-[#5e5e66]">Jalur</div>
-                <strong className="block mt-1.5 text-[24px] font-bold leading-tight">
-                  {activeJalurObj ? activeJalurObj.label : "Belum dipilih"}
-                </strong>
-              </div>
-              <div className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327]">
-                <div className="text-[13px] text-[#5e5e66]">Golongan saat ini</div>
-                <strong className="block mt-1.5 text-[24px] font-bold leading-tight">
-                  {currentRankKode}
-                </strong>
-              </div>
-              <div className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-[#f7d530] text-[#232327]">
-                <div className="text-[13px] text-[#232327]">
-                  {selectedJalur ? "Kelengkapan berkas" : "Target golongan"}
-                </div>
-                <div className="flex justify-between items-baseline gap-2 mt-1.5">
-                  <strong className="text-[24px] font-bold leading-tight tabular-nums">
-                    {selectedJalur ? `${kpFilledCount}%` : nextRank.kode_golongan}
-                  </strong>
-                  <span className="text-[13px]">Draf</span>
-                </div>
-              </div>
-            </div>
-
-            {/* 2 Kartu Pilihan Berdampingan: 1. Pilih periode & 2. Pilih jalur */}
-            <div className="flex flex-wrap gap-4">
-              <section className="flex-[1_1_420px] min-w-0 bg-white rounded-[20px] p-[22px] flex flex-col gap-3.5">
-                <h2 className="m-0 text-[18px] font-bold text-[#232327]">1. Pilih periode</h2>
-                <p className="m-0 text-[14px] leading-[1.55] text-[#5e5e66]">
-                  Tanggal dalam kurung adalah batas pengajuan ke Umpeg OPD.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {KP_PERIODS_2027.map((per) => {
-                    const isOn = selectedPeriodId === per.id;
-                    return (
-                      <button
-                        key={per.id}
-                        type="button"
-                        aria-pressed={isOn}
-                        onClick={() => setSelectedPeriodId(per.id)}
-                        className={`bento-btn border ${
-                          isOn
-                            ? "bg-[#27272b] border-[#27272b] text-white"
-                            : "bg-white border-[#d6d6dc] text-[#232327]"
-                        }`}
-                      >
-                        {per.label.replace("Periode ", "")} ({per.cutoffOpd})
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-
-              <section className="flex-[1_1_420px] min-w-0 bg-white rounded-[20px] p-[22px] flex flex-col gap-3.5">
-                <h2 className="m-0 text-[18px] font-bold text-[#232327]">2. Pilih jalur</h2>
-                <p className="m-0 text-[14px] leading-[1.55] text-[#5e5e66]">
-                  Pilih jalur kenaikan pangkat untuk memeriksa syarat dan melampirkan berkas dari Brankas.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {JALUR_TILES.map((jalur) => {
-                    const isOn = selectedJalur === jalur.id;
-                    const isLocked = Boolean(jalur.disabled);
-                    return (
-                      <button
-                        key={jalur.id}
-                        type="button"
-                        disabled={isLocked}
-                        aria-disabled={isLocked}
-                        aria-pressed={isOn}
-                        onClick={() => handleSelectJalur(jalur.id)}
-                        className={`bento-btn border ${
-                          isLocked
-                            ? "bg-[#ececef] border-[#d6d6dc] text-[#4c4c54]"
-                            : isOn
-                              ? "bg-[#27272b] border-[#27272b] text-white"
-                              : "bg-white border-[#d6d6dc] text-[#232327]"
-                        }`}
-                      >
-                        <span>
-                          {jalur.label}
-                          {isLocked ? " · versi penuh" : ""}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            </div>
-
-            {/* Row 3: Kelengkapan Berkas Terstandar & Kirim Usulan (Hanya terbuka setelah memilih jalur) */}
-            {selectedJalur && jalurSpec && (() => {
-              const standardSlots = jalurSpec.slots.filter((s) => !s.orGroup);
-              const orSlotA = jalurSpec.slots.find((s) => s.orGroup === "A");
-              const orSlotB = jalurSpec.slots.find((s) => s.orGroup === "B");
-              const activeOrSlot = orChoice === "A" ? orSlotA : orSlotB;
-
-              const renderSlotPickerCard = (slot: KpRequirementSlot) => {
-                const excludeId =
-                  slot.slotKey === "skp_2" ? resolvedSlotDocs["skp_1"]?.id : undefined;
-                const { usable, rejected } = getCompliantDocsForSlot(slot, excludeId);
-                const chosenDoc = resolvedSlotDocs[slot.slotKey];
-
+        <section className="flex-1 flex flex-col cq-panel pb-4 pt-1">
+          <div className="w-full flex-1 flex flex-col gap-4">
+            {/* Bar Progres 4 Tahap di Atas Kartu Slide */}
+            <ol aria-label="Tahap usulan" className="grid grid-cols-2 sm:grid-cols-4 gap-3 m-0 p-0 list-none">
+              {(["Periode", "Jalur", "Berkas", "Kirim"] as const).map((label, idx) => {
+                const isCurrent = idx === kpStep;
+                const isDone = idx < kpStep;
+                const barColor = isCurrent
+                  ? "#f7d530"
+                  : isDone
+                    ? "#232327"
+                    : "#d6d6dc";
                 return (
-                  <div
-                    key={slot.slotKey}
-                    className="py-3.5 border-b border-[#ebebee] last:border-b-0 space-y-2.5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <div className="text-[14px] font-bold text-[#232327]">
-                          {slot.label}
-                        </div>
-                        <p className="text-[12px] text-[#5e5e66] mt-0.5">{slot.standardRule}</p>
-                      </div>
-
-                      {chosenDoc && (
-                        <span
-                          className={`px-2.5 py-1 rounded-full text-[12px] font-bold shrink-0 ${
-                            chosenDoc.status_verifikasi === "VERIFIED_OFFICIAL" ||
-                            chosenDoc.status_verifikasi === "VERIFIED_UMPEG"
-                              ? "bg-[#e6e6ea] text-[#27272b]"
-                              : "bg-[#fff3b8] text-[#6b4a00]"
-                          }`}
-                        >
-                          {formatVaultStatus(chosenDoc.status_verifikasi)}
-                        </span>
-                      )}
-                    </div>
-
-                    {usable.length > 0 && chosenDoc ? (
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                        <div className="relative flex-1">
-                          <label htmlFor={`kp-slot-${slot.slotKey}`} className="sr-only">
-                            Pilih {slot.label} dari Brankas
-                          </label>
-                          <select
-                            id={`kp-slot-${slot.slotKey}`}
-                            value={chosenDoc.id}
-                            onChange={(e) =>
-                              setSelectedVaultDocMap((prev) => ({
-                                ...prev,
-                                [slot.slotKey]: e.target.value,
-                              }))
-                            }
-                            className="w-full appearance-none min-h-[44px] rounded-[12px] border border-[#d0d0d6] bg-white pl-3.5 pr-9 text-[13px] font-bold text-[#232327]"
-                          >
-                            {usable.map((doc) => (
-                              <option key={doc.id} value={doc.id}>
-                                {doc.nama_doc} · {doc.tmt_or_year} ({formatVaultStatus(doc.status_verifikasi)})
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown
-                            className="w-4 h-4 text-[#5e5e66] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
-                            aria-hidden="true"
-                          />
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPreviewDocTitle(chosenDoc.nama_doc);
-                            setPreviewDocFile(chosenDoc.standardized_filename);
-                            previewDialogRef.current?.showModal();
-                          }}
-                          className="bento-btn bg-[#ececef] text-[#232327] shrink-0"
-                        >
-                          Pratinjau
-                        </button>
-                      </div>
-                    ) : (
-                      <div
-                        className={`rounded-[14px] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                          rejected.length > 0
-                            ? "bg-[#fbdcd5] text-[#8a2413]"
-                            : "bg-[#f7f7f8] text-[#232327]"
-                        }`}
-                      >
-                        <div className="text-[13px]">
-                          {rejected.length > 0
-                            ? `${rejected[0].nama_doc} perlu diperbaiki terlebih dahulu di Brankas.`
-                            : slot.slotKey === "skp_2"
-                              ? "Perlu 2 dokumen SKP dari tahun yang berbeda di Brankas."
-                              : "Dokumen belum tersedia di Brankas."}
-                        </div>
-                        <Link href="/vault" className="bento-btn bg-[#27272b] text-white shrink-0">
-                          {rejected.length > 0 ? "Perbaiki di Brankas" : "Buka Brankas"}
-                        </Link>
-                      </div>
-                    )}
-                  </div>
+                  <li key={label}>
+                    <button
+                      type="button"
+                      aria-current={isCurrent ? "step" : undefined}
+                      onClick={() => setKpStep(idx as 0 | 1 | 2 | 3)}
+                      className="w-full min-h-[48px] pb-1.5 border-0 bg-transparent text-left text-[#232327] text-[14px] font-bold cursor-pointer"
+                    >
+                      <span
+                        className="block h-[7px] rounded-[7px] mb-2 transition-colors"
+                        style={{ backgroundColor: barColor }}
+                      />
+                      <span>
+                        {idx + 1}. {label}
+                      </span>
+                    </button>
+                  </li>
                 );
-              };
+              })}
+            </ol>
 
-              return (
-                <div className="flex flex-wrap gap-4">
-                  {/* Kiri: Berkas wajib dari Brankas */}
-                  <section
-                    ref={wizardDetailRef}
-                    tabIndex={-1}
-                    className="flex-[2_1_520px] min-w-0 bg-white rounded-[20px] p-[22px] flex flex-col gap-3 focus:outline-none"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="m-0 text-[18px] font-bold text-[#232327]">
-                        Berkas wajib · {activeJalurObj?.label} ({currentRankKode} → {nextRank.kode_golongan})
-                      </h2>
-                      <button
-                        type="button"
-                        onClick={handleClearJalur}
-                        className="text-[13px] font-bold text-[#5e5e66] hover:text-[#232327]"
-                      >
-                        Tutup rincian
-                      </button>
-                    </div>
-
+            {/* Kartu Putih Utama Slide Berjenjang (Penuh Lebar & Tinggi) */}
+            <section
+              ref={wizardDetailRef}
+              tabIndex={-1}
+              className="flex-1 flex flex-col bg-white rounded-[24px] p-6 sm:p-8 lg:p-10 overflow-hidden focus:outline-none"
+            >
+              {/* SLIDE 1: PILIH PERIODE */}
+              {kpStep === 0 && (
+                <div key="slide-0" className="kp-slide flex-1 flex flex-col justify-between gap-6">
+                  <div className="space-y-6">
                     <div>
-                      {standardSlots.map((slot) => renderSlotPickerCard(slot))}
-
-                      {orSlotA && orSlotB && jalurSpec.orGroupTitle ? (
-                        <div className="py-3.5 border-b border-[#ebebee] space-y-3">
-                          <div className="text-[14px] font-bold text-[#232327]">
-                            {jalurSpec.orGroupTitle}
-                          </div>
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              aria-pressed={orChoice === "A"}
-                              onClick={() => setOrChoice("A")}
-                              className={`bento-btn border ${
-                                orChoice === "A"
-                                  ? "bg-[#27272b] border-[#27272b] text-white"
-                                  : "bg-white border-[#d6d6dc] text-[#232327]"
-                              }`}
-                            >
-                              {orSlotA.orOptionTitle ?? orSlotA.label}
-                            </button>
-                            <button
-                              type="button"
-                              aria-pressed={orChoice === "B"}
-                              onClick={() => setOrChoice("B")}
-                              className={`bento-btn border ${
-                                orChoice === "B"
-                                  ? "bg-[#27272b] border-[#27272b] text-white"
-                                  : "bg-white border-[#d6d6dc] text-[#232327]"
-                              }`}
-                            >
-                              {orSlotB.orOptionTitle ?? orSlotB.label}
-                            </button>
-                          </div>
-                          {activeOrSlot && renderSlotPickerCard(activeOrSlot)}
-                        </div>
-                      ) : null}
+                      <h2 className="m-0 text-[26px] sm:text-[28px] font-bold text-[#232327]">
+                        Pilih periode
+                      </h2>
+                      <p className="mt-1.5 mb-0 text-[14px] text-[#5e5e66]">
+                        Periode kenaikan pangkat 2027 yang sedang dibuka.
+                      </p>
                     </div>
 
-                    {/* Unggah Tangkapan Layar Profil MyASN */}
-                    <div className="pt-2 space-y-2">
-                      <div className="text-[14px] font-bold text-[#232327]">
-                        Tangkapan layar profil MyASN (PDF / JPG / PNG, maks. 2 MB)
-                      </div>
-                      <label className="block w-full p-5 border-2 border-dashed border-[#a9a9b2] rounded-[14px] bg-[#f7f7f8] cursor-pointer text-[13px] font-bold text-[#232327] text-center">
-                        <span>
-                          {ssMyAsnFilename
-                            ? `${ssMyAsnFilename} (klik untuk ganti)`
-                            : "Pilih berkas tangkapan layar profil MyASN"}
-                        </span>
-                        <input
-                          type="file"
-                          accept=".pdf,.jpg,.jpeg,.png"
-                          className="hidden"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (!f) return;
-                            const extOk = /\.(pdf|jpe?g|png)$/i.test(f.name);
-                            if (!extOk) {
-                              pushToast("Format berkas ditolak", "Gunakan PNG, JPG, atau PDF.", "warning");
-                              e.target.value = "";
-                              return;
-                            }
-                            if (f.size > 2 * 1024 * 1024) {
-                              pushToast("Ukuran berkas melebihi standar", "Maksimal 2 MB.", "warning");
-                              e.target.value = "";
-                              return;
-                            }
-                            setSsMyAsnFilename(f.name);
-                            pushToast("Lampiran MyASN dipilih", f.name);
-                          }}
-                        />
-                      </label>
+                    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3.5">
+                      {KP_PERIODS_2027.map((per) => {
+                        const isOn = selectedPeriodId === per.id;
+                        return (
+                          <button
+                            key={per.id}
+                            type="button"
+                            aria-pressed={isOn}
+                            onClick={() => setSelectedPeriodId(per.id)}
+                            className={`min-h-[100px] p-5 rounded-[18px] text-left flex flex-col justify-between transition ${
+                              isOn
+                                ? "bg-[#f7d530] text-[#232327]"
+                                : "bg-[#f4f4f6] text-[#232327] hover:brightness-95"
+                            }`}
+                          >
+                            <span className="block text-[18px] font-bold leading-snug">
+                              {per.label.replace("Periode ", "").replace(" 2027", "")}
+                            </span>
+                            <span className="block mt-2 text-[13px] opacity-80">
+                              Ajukan sebelum {per.cutoffOpd.replace(" 2027", "")}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
-                  </section>
+                  </div>
 
-                  {/* Kanan: Cek Syarat & Kirim Pengajuan */}
-                  <section className="flex-[1_1_280px] min-w-0 bg-white rounded-[20px] p-[22px] flex flex-col gap-4 self-start">
-                    <h2 className="m-0 text-[18px] font-bold text-[#232327]">Ringkasan &amp; kirim</h2>
+                  <div className="flex justify-end items-center pt-4 border-t border-[#ebebee]">
+                    <button
+                      type="button"
+                      onClick={() => setKpStep(1)}
+                      className="min-h-[48px] px-8 rounded-full bg-[#232327] text-white text-[14px] font-bold hover:brightness-95 transition"
+                    >
+                      Lanjut
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* SLIDE 2: PILIH JALUR KENAIKAN PANGKAT */}
+              {kpStep === 1 && (
+                <div key="slide-1" className="kp-slide flex-1 flex flex-col justify-between gap-6">
+                  <div className="space-y-6">
+                    <div>
+                      <h2 className="m-0 text-[26px] sm:text-[28px] font-bold text-[#232327]">
+                        Pilih jalur kenaikan pangkat
+                      </h2>
+                      <p className="mt-1.5 mb-0 text-[14px] text-[#5e5e66]">
+                        Pilih satu jalur yang sesuai dengan jabatan Anda.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                      {JALUR_TILES.map((jalur) => {
+                        const isOn = selectedJalur === jalur.id;
+                        const isLocked = Boolean(jalur.disabled);
+                        return (
+                          <button
+                            key={jalur.id}
+                            type="button"
+                            disabled={isLocked}
+                            aria-disabled={isLocked}
+                            aria-pressed={isOn}
+                            onClick={() => handleSelectJalur(jalur.id)}
+                            className={`min-h-[120px] p-5 rounded-[18px] text-left flex flex-col justify-between gap-2 transition ${
+                              isLocked
+                                ? "bg-[#f4f4f6] text-[#5e5e66] cursor-not-allowed opacity-75"
+                                : isOn
+                                  ? "bg-[#f7d530] text-[#232327]"
+                                  : "bg-[#f4f4f6] text-[#232327] hover:brightness-95"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[18px] font-bold leading-snug">
+                                {jalur.label}
+                              </span>
+                              {isLocked && <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                            </div>
+                            <div>
+                              <span className="block text-[13px] font-bold opacity-90">
+                                {isLocked ? "Versi penuh" : jalur.shortDesc}
+                              </span>
+                              <span className="block mt-1 text-[12px] opacity-75 leading-relaxed">
+                                {jalur.wideDesc}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
 
                     {selectedJalur === "FUNGSIONAL" && (
-                      <label className="flex items-center justify-between gap-3 py-2 border-b border-[#ebebee] cursor-pointer text-[13px] font-bold text-[#232327]">
+                      <label className="flex items-center justify-between gap-3 px-5 py-4 rounded-[16px] bg-[#f4f4f6] cursor-pointer text-[14px] font-bold text-[#232327]">
                         <span>Naik jenjang jabatan ({currentRankKode} → {nextRank.kode_golongan})</span>
                         <input
                           id="toggle-naik-jenjang"
@@ -811,98 +643,390 @@ export default function KpWizardPage() {
                         />
                       </label>
                     )}
+                  </div>
 
-                    {eligibility && (
-                      <dl className="m-0 flex flex-col">
-                        {eligibility.checks.map((chk) => (
-                          <div
-                            key={chk.id}
-                            className="flex justify-between gap-3 py-2.5 border-b border-[#ebebee] text-[13px]"
-                          >
-                            <dt className="text-[#5e5e66]">{chk.label}</dt>
-                            <dd
-                              className={`m-0 font-bold text-right ${
-                                chk.status === "BLOCK"
-                                  ? "text-[#8a2413]"
-                                  : chk.status === "WARNING"
-                                    ? "text-[#6b4a00]"
-                                    : "text-[#232327]"
-                              }`}
+                  <div className="flex justify-between items-center gap-3 pt-4 border-t border-[#ebebee]">
+                    <button
+                      type="button"
+                      onClick={() => setKpStep(0)}
+                      className="min-h-[48px] px-4 rounded-full bg-transparent text-[#232327] text-[14px] font-bold hover:bg-[#f4f4f6] transition"
+                    >
+                      ← Kembali
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setKpStep(2)}
+                      className="min-h-[48px] px-8 rounded-full bg-[#232327] text-white text-[14px] font-bold hover:brightness-95 transition"
+                    >
+                      Lanjut
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* SLIDE 3: CEK BERKAS (+ PRATINJAU DOKUMEN) */}
+              {kpStep === 2 && jalurSpec && (() => {
+                const standardSlots = jalurSpec.slots.filter((s) => !s.orGroup);
+                const orSlotA = jalurSpec.slots.find((s) => s.orGroup === "A");
+                const orSlotB = jalurSpec.slots.find((s) => s.orGroup === "B");
+                const activeOrSlot = orChoice === "A" ? orSlotA : orSlotB;
+
+                const renderSlideDocRow = (slot: KpRequirementSlot) => {
+                  const excludeId =
+                    slot.slotKey === "skp_2" ? resolvedSlotDocs["skp_1"]?.id : undefined;
+                  const { usable, rejected } = getCompliantDocsForSlot(slot, excludeId);
+                  const chosenDoc = resolvedSlotDocs[slot.slotKey];
+
+                  const isVerified =
+                    chosenDoc &&
+                    (chosenDoc.status_verifikasi === "VERIFIED_OFFICIAL" ||
+                      chosenDoc.status_verifikasi === "VERIFIED_UMPEG");
+                  const statusLabel = chosenDoc
+                    ? formatVaultStatus(chosenDoc.status_verifikasi)
+                    : rejected.length > 0
+                      ? "Perlu perbaikan"
+                      : "Belum tersedia";
+                  const statusClass = chosenDoc
+                    ? isVerified
+                      ? "bg-[#e6e6ea] text-[#27272b]"
+                      : "bg-[#fff3b8] text-[#6b4a00]"
+                    : "bg-[#fbdcd5] text-[#8a2413]";
+
+                  return (
+                    <div
+                      key={slot.slotKey}
+                      className="py-3.5 border-b border-[#ebebee] flex flex-wrap items-center justify-between gap-3 text-[14px]"
+                    >
+                      <div className="min-w-0 flex-1 basis-[220px]">
+                        <div className="font-medium text-[#232327]">{slot.label}</div>
+                        {usable.length > 1 && chosenDoc ? (
+                          <div className="relative mt-1.5 max-w-sm">
+                            <label htmlFor={`kp-slot-${slot.slotKey}`} className="sr-only">
+                              Pilih {slot.label}
+                            </label>
+                            <select
+                              id={`kp-slot-${slot.slotKey}`}
+                              value={chosenDoc.id}
+                              onChange={(e) =>
+                                setSelectedVaultDocMap((prev) => ({
+                                  ...prev,
+                                  [slot.slotKey]: e.target.value,
+                                }))
+                              }
+                              className="w-full appearance-none rounded-[10px] border border-[#d6d6dc] bg-[#f4f4f6] pl-3 pr-8 py-1.5 text-[12px] font-bold text-[#232327]"
                             >
-                              {chk.status === "BLOCK"
-                                ? "Belum memenuhi"
-                                : chk.status === "WARNING"
-                                  ? "Perlu cek"
-                                  : "Memenuhi"}
-                            </dd>
+                              {usable.map((doc) => (
+                                <option key={doc.id} value={doc.id}>
+                                  {doc.nama_doc} · {doc.tmt_or_year}
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown
+                              className="w-3.5 h-3.5 text-[#5e5e66] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
+                              aria-hidden="true"
+                            />
                           </div>
-                        ))}
-                        <div className="flex justify-between gap-3 py-2.5 border-b border-[#ebebee] text-[13px]">
-                          <dt className="text-[#5e5e66]">Berkas Brankas</dt>
-                          <dd className="m-0 font-bold text-right text-[#232327]">
-                            {missingMandatorySlots.length === 0
-                              ? "Lengkap"
-                              : `${missingMandatorySlots.length} belum siap`}
-                          </dd>
+                        ) : chosenDoc ? (
+                          <div className="text-[12px] text-[#5e5e66] mt-0.5 truncate">
+                            {chosenDoc.nama_doc} · {chosenDoc.tmt_or_year}
+                          </div>
+                        ) : (
+                          <div className="text-[12px] text-[#8a2413] mt-0.5">
+                            {rejected.length > 0
+                              ? "Ditolak pemeriksa — perbaiki di Brankas."
+                              : "Unggah terlebih dahulu di Brankas."}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className={`px-3 py-1 rounded-full text-[12px] font-bold ${statusClass}`}>
+                          {statusLabel}
+                        </span>
+
+                        {chosenDoc ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPreviewDocTitle(chosenDoc.nama_doc);
+                              setPreviewDocFile(chosenDoc.standardized_filename);
+                              previewDialogRef.current?.showModal();
+                            }}
+                            className="px-3.5 py-1.5 rounded-full bg-[#f4f4f6] hover:bg-[#e6e6ea] text-[12px] font-bold text-[#232327] inline-flex items-center gap-1.5 transition"
+                          >
+                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Pratinjau</span>
+                          </button>
+                        ) : (
+                          <Link
+                            href="/vault"
+                            className="px-3.5 py-1.5 rounded-full bg-[#232327] text-white text-[12px] font-bold inline-flex items-center gap-1 transition"
+                          >
+                            <span>Brankas</span>
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  );
+                };
+
+                return (
+                  <div key="slide-2" className="kp-slide flex-1 flex flex-col justify-between gap-6">
+                    <div className="space-y-4">
+                      <div>
+                        <h2 className="m-0 text-[26px] sm:text-[28px] font-bold text-[#232327]">
+                          Cek berkas
+                        </h2>
+                        <p className="mt-1.5 mb-0 text-[14px] text-[#5e5e66]">
+                          Berkas utama dari Brankas untuk jalur {activeJalurObj?.label}. Klik Pratinjau untuk melihat dokumen.
+                        </p>
+                      </div>
+
+                      <div>
+                      {standardSlots.map((slot) => renderSlideDocRow(slot))}
+
+                      {orSlotA && orSlotB && jalurSpec.orGroupTitle && (
+                        <div className="pt-3.5 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[13px] font-bold text-[#5e5e66]">
+                              {jalurSpec.orGroupTitle}
+                            </span>
+                            <div className="flex gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setOrChoice("A")}
+                                className={`px-3 py-1 rounded-full text-[12px] font-bold ${
+                                  orChoice === "A"
+                                    ? "bg-[#232327] text-white"
+                                    : "bg-[#f4f4f6] text-[#232327]"
+                                }`}
+                              >
+                                {orSlotA.orOptionTitle ?? orSlotA.label}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setOrChoice("B")}
+                                className={`px-3 py-1 rounded-full text-[12px] font-bold ${
+                                  orChoice === "B"
+                                    ? "bg-[#232327] text-white"
+                                    : "bg-[#f4f4f6] text-[#232327]"
+                                }`}
+                              >
+                                {orSlotB.orOptionTitle ?? orSlotB.label}
+                              </button>
+                            </div>
+                          </div>
+                          {activeOrSlot && renderSlideDocRow(activeOrSlot)}
                         </div>
-                      </dl>
-                    )}
+                      )}
 
-                    <div>
-                      <label htmlFor="kp-catatan-pemohon" className="block text-[13px] font-bold text-[#232327] mb-1.5">
-                        Catatan untuk Umpeg (opsional)
-                      </label>
-                      <input
-                        id="kp-catatan-pemohon"
-                        type="text"
-                        placeholder="Catatan singkat untuk pemeriksa"
-                        value={catatanPemohon}
-                        onChange={(e) => setCatatanPemohon(e.target.value)}
-                        className="w-full min-h-[44px] rounded-[12px] border border-[#d0d0d6] bg-white px-3.5 text-[14px] text-[#232327]"
-                      />
+                      {/* Baris Lampiran Tangkapan Layar MyASN + Pratinjau */}
+                      <div className="py-3.5 border-b border-[#ebebee] flex flex-wrap items-center justify-between gap-3 text-[14px]">
+                        <div className="min-w-0">
+                          <div className="font-medium text-[#232327]">Tangkapan layar profil MyASN</div>
+                          <div className="text-[12px] text-[#5e5e66] mt-0.5">
+                            {ssMyAsnFilename || "PDF / PNG / JPG maksimal 2 MB"}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <label className="px-3.5 py-1.5 rounded-full bg-[#f4f4f6] hover:bg-[#e6e6ea] text-[12px] font-bold text-[#232327] cursor-pointer transition inline-flex items-center gap-1.5">
+                            <UploadCloud className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{ssMyAsnFilename ? "Ganti file" : "Pilih file"}</span>
+                            <input
+                              type="file"
+                              accept=".pdf,.jpg,.jpeg,.png"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (!f) return;
+                                if (!/\.(pdf|jpe?g|png)$/i.test(f.name)) {
+                                  pushToast("Format berkas ditolak", "Gunakan PNG, JPG, atau PDF.", "warning");
+                                  e.target.value = "";
+                                  return;
+                                }
+                                if (f.size > 2 * 1024 * 1024) {
+                                  pushToast("Ukuran berkas melebihi standar", "Maksimal 2 MB.", "warning");
+                                  e.target.value = "";
+                                  return;
+                                }
+                                setSsMyAsnFilename(f.name);
+                                pushToast("Lampiran MyASN dipilih", f.name);
+                              }}
+                            />
+                          </label>
+
+                          {ssMyAsnFilename && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPreviewDocTitle("Tangkapan Layar Profil MyASN");
+                                setPreviewDocFile(ssMyAsnFilename);
+                                previewDialogRef.current?.showModal();
+                              }}
+                              className="px-3.5 py-1.5 rounded-full bg-[#f4f4f6] hover:bg-[#e6e6ea] text-[12px] font-bold text-[#232327] inline-flex items-center gap-1.5 transition"
+                            >
+                              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Pratinjau</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      </div>
                     </div>
 
-                    <div className="space-y-2.5">
-                      <label className="flex items-start gap-2.5 cursor-pointer text-[13px] text-[#232327]">
-                        <input
-                          type="checkbox"
-                          checked={declaredMyAsn}
-                          onChange={(e) => setDeclaredMyAsn(e.target.checked)}
-                          className="mt-1 w-4 h-4 accent-[#232327]"
-                        />
-                        <span>Data profil MyASN BKN sudah sesuai dan terbaru.</span>
-                      </label>
-                      <label className="flex items-start gap-2.5 cursor-pointer text-[13px] text-[#232327]">
-                        <input
-                          type="checkbox"
-                          checked={declaredHukdis}
-                          onChange={(e) => setDeclaredHukdis(e.target.checked)}
-                          className="mt-1 w-4 h-4 accent-[#232327]"
-                        />
-                        <span>Tidak sedang menjalani hukuman disiplin atau cuti di luar tanggungan negara.</span>
-                      </label>
-                    </div>
-
-                    <div className="flex flex-col gap-2 pt-1">
+                    <div className="flex justify-between items-center gap-3 pt-4 border-t border-[#ebebee]">
                       <button
                         type="button"
-                        onClick={() => handleSaveOrSubmit(true)}
-                        className="bento-btn bg-[#27272b] text-white w-full"
+                        onClick={() => setKpStep(1)}
+                        className="min-h-[48px] px-4 rounded-full bg-transparent text-[#232327] text-[14px] font-bold hover:bg-[#f4f4f6] transition"
                       >
-                        Kirim pengajuan
+                        ← Kembali
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setKpStep(3)}
+                        className="min-h-[48px] px-8 rounded-full bg-[#232327] text-white text-[14px] font-bold hover:brightness-95 transition"
+                      >
+                        Lanjut
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* SLIDE 4: PERIKSA DAN KIRIM */}
+              {kpStep === 3 && (
+                <div key="slide-3" className="kp-slide flex-1 flex flex-col justify-between gap-6">
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="m-0 text-[26px] sm:text-[28px] font-bold text-[#232327]">
+                        Periksa dan kirim
+                      </h2>
+                      <p className="mt-1.5 mb-0 text-[14px] text-[#5e5e66]">
+                        Usulan bisa dikirim setelah semua berkas wajib lengkap dan pernyataan disetujui.
+                      </p>
+                    </div>
+
+                  <div>
+                    <div className="flex justify-between items-center gap-3 py-3.5 border-b border-[#ebebee] text-[14px]">
+                      <span className="text-[#5e5e66]">Periode</span>
+                      <strong className="px-3 py-1 rounded-full bg-[#f4f4f6] text-[12px] text-[#232327]">
+                        {selectedPeriod.label.replace("Periode ", "")}
+                      </strong>
+                    </div>
+                    <div className="flex justify-between items-center gap-3 py-3.5 border-b border-[#ebebee] text-[14px]">
+                      <span className="text-[#5e5e66]">Jalur</span>
+                      <strong className="px-3 py-1 rounded-full bg-[#f4f4f6] text-[12px] text-[#232327]">
+                        {activeJalurObj?.label ?? "-"}
+                      </strong>
+                    </div>
+                    <div className="flex justify-between items-center gap-3 py-3.5 border-b border-[#ebebee] text-[14px]">
+                      <span className="text-[#5e5e66]">Golongan</span>
+                      <strong className="px-3 py-1 rounded-full bg-[#f4f4f6] text-[12px] text-[#232327]">
+                        {currentRankKode} → {nextRank.kode_golongan}
+                      </strong>
+                    </div>
+                    <div className="flex justify-between items-center gap-3 py-3.5 border-b border-[#ebebee] text-[14px]">
+                      <span className="text-[#5e5e66]">Kelengkapan berkas</span>
+                      <strong
+                        className={`px-3 py-1 rounded-full text-[12px] ${
+                          missingMandatorySlots.length === 0
+                            ? "bg-[#e6e6ea] text-[#27272b]"
+                            : "bg-[#fff3b8] text-[#6b4a00]"
+                        }`}
+                      >
+                        {missingMandatorySlots.length === 0
+                          ? `Lengkap (${kpFilledCount}%)`
+                          : `${missingMandatorySlots.length} berkas belum siap`}
+                      </strong>
+                    </div>
+                    {eligibility && eligibility.blockers.length > 0 && (
+                      <div className="flex justify-between items-center gap-3 py-3.5 border-b border-[#ebebee] text-[14px]">
+                        <span className="text-[#8a2413]">Syarat jalur</span>
+                        <strong className="px-3 py-1 rounded-full bg-[#fbdcd5] text-[#8a2413] text-[12px]">
+                          {eligibility.blockers[0]}
+                        </strong>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-3">
+                    <input
+                      id="kp-catatan-pemohon"
+                      type="text"
+                      placeholder="Catatan singkat untuk Umpeg (opsional)"
+                      value={catatanPemohon}
+                      onChange={(e) => setCatatanPemohon(e.target.value)}
+                      className="w-full min-h-[44px] rounded-[12px] border border-[#d0d0d6] bg-white px-3.5 text-[14px] text-[#232327]"
+                    />
+
+                    <label className="flex items-start gap-2.5 cursor-pointer text-[13px] text-[#232327]">
+                      <input
+                        type="checkbox"
+                        checked={declaredMyAsn}
+                        onChange={(e) => setDeclaredMyAsn(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 accent-[#232327]"
+                      />
+                      <span>Data profil MyASN BKN sudah sesuai dan terbaru.</span>
+                    </label>
+
+                    <label className="flex items-start gap-2.5 cursor-pointer text-[13px] text-[#232327]">
+                      <input
+                        type="checkbox"
+                        checked={declaredHukdis}
+                        onChange={(e) => setDeclaredHukdis(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 accent-[#232327]"
+                      />
+                      <span>Tidak sedang menjalani hukuman disiplin atau cuti di luar tanggungan negara.</span>
+                    </label>
+                  </div>
+                  </div>
+
+                  <div className="flex justify-between items-center gap-3 flex-wrap pt-4 border-t border-[#ebebee]">
+                    <button
+                      type="button"
+                      onClick={() => setKpStep(2)}
+                      className="min-h-[48px] px-4 rounded-full bg-transparent text-[#232327] text-[14px] font-bold hover:bg-[#f4f4f6] transition"
+                    >
+                      ← Kembali
+                    </button>
+
+                    <div className="flex items-center gap-2 flex-wrap ml-auto">
                       <button
                         type="button"
                         onClick={() => handleSaveOrSubmit(false)}
-                        className="bento-btn bg-[#ececef] text-[#232327] w-full"
+                        className="min-h-[48px] px-5 rounded-full bg-[#f4f4f6] text-[#232327] text-[14px] font-bold hover:brightness-95 transition"
                       >
                         Simpan draf
                       </button>
+
+                      {missingMandatorySlots.length > 0 && (
+                        <Link
+                          href="/vault"
+                          className="min-h-[48px] px-6 rounded-full bg-[#232327] text-white text-[14px] font-bold inline-flex items-center hover:brightness-95 transition"
+                        >
+                          Perbaiki berkas
+                        </Link>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleSaveOrSubmit(true)}
+                        className={`min-h-[48px] px-7 rounded-full text-[14px] font-bold transition ${
+                          missingMandatorySlots.length > 0 ||
+                          (eligibility && eligibility.blockers.length > 0)
+                            ? "bg-[#e6e6ea] text-[#4c4c54]"
+                            : "bg-[#232327] text-white hover:brightness-95"
+                        }`}
+                      >
+                        Kirim usulan
+                      </button>
                     </div>
-                  </section>
+                  </div>
                 </div>
-              );
-            })()}
+              )}
+            </section>
           </div>
         </section>
       )}
