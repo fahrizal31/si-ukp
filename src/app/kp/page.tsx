@@ -23,6 +23,7 @@ import {
   FileText,
   ShieldCheck,
   ExternalLink,
+  Lock,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PageHeaderBar } from "@/components/PageHeaderBar";
@@ -60,6 +61,8 @@ const JALUR_TILES: {
   shortDesc: string;
   wideDesc: string;
   pastelBg: string;
+  disabled?: boolean;
+  disabledBadge?: string;
 }[] = [
   {
     id: "REGULER",
@@ -91,7 +94,9 @@ const JALUR_TILES: {
     icon: <GraduationCap className="w-5 h-5" />,
     shortDesc: "Ujian PI",
     wideDesc: "Bagi PNS yang telah lulus pendidikan lebih tinggi & sertifikat ujian PI.",
-    pastelBg: "bg-[#ffd4db]/55",
+    pastelBg: "bg-[#ffd4db]/45",
+    disabled: true,
+    disabledBadge: "Versi Penuh",
   },
   {
     id: "TUBEL",
@@ -108,6 +113,8 @@ const JALUR_TILES: {
     shortDesc: "Pra-Pensiun",
     wideDesc: "Kenaikan pangkat pengabdian menjelang batas usia pensiun (BUP).",
     pastelBg: "bg-[#f3f2f8]",
+    disabled: true,
+    disabledBadge: "Versi Penuh",
   },
 ];
 
@@ -278,6 +285,8 @@ export default function KpWizardPage() {
   const selectedDaftarProp = myProposals.find((p) => p.id === selectedDaftarId) ?? null;
 
   function handleSelectJalur(jalurId: JalurKp) {
+    const tile = JALUR_TILES.find((j) => j.id === jalurId);
+    if (tile?.disabled) return;
     runSmoothTransition(() => {
       setSelectedJalur(jalurId);
       setOrChoice("A");
@@ -497,38 +506,60 @@ export default function KpWizardPage() {
                   </div>
 
                   <div className="auto-grid-cards">
-                    {JALUR_TILES.map((jalur) => (
-                      <button
-                        key={jalur.id}
-                        type="button"
-                        onClick={() => handleSelectJalur(jalur.id)}
-                        className={`group text-left rounded-[22px] p-5 border border-[#e3e2eb] hover:border-[#1e1b29] hover:shadow-md flex flex-col justify-between gap-4 transition ${jalur.pastelBg}`}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="w-11 h-11 rounded-2xl bg-white text-[#1e1b29] group-hover:bg-[#1e1b29] group-hover:text-white flex items-center justify-center shadow-2xs transition shrink-0">
-                            {jalur.icon}
+                    {JALUR_TILES.map((jalur) => {
+                      const isLocked = Boolean(jalur.disabled);
+                      return (
+                        <button
+                          key={jalur.id}
+                          type="button"
+                          disabled={isLocked}
+                          aria-disabled={isLocked}
+                          onClick={() => handleSelectJalur(jalur.id)}
+                          className={`group text-left rounded-[22px] p-5 flex flex-col justify-between gap-4 transition ${jalur.pastelBg} ${
+                            isLocked
+                              ? "border border-dashed border-[#cfcedb] opacity-75 cursor-not-allowed"
+                              : "border border-[#e3e2eb] hover:border-[#1e1b29] hover:shadow-md"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div
+                              className={`w-11 h-11 rounded-2xl bg-white text-[#1e1b29] flex items-center justify-center shadow-2xs transition shrink-0 ${
+                                isLocked ? "opacity-80" : "group-hover:bg-[#1e1b29] group-hover:text-white"
+                              }`}
+                            >
+                              {jalur.icon}
+                            </div>
+                            <span className="px-2.5 py-1 rounded-full bg-white/90 text-[#1e1b29] text-xs font-bold inline-flex items-center gap-1">
+                              {isLocked && <Lock className="w-3 h-3 text-[#575468]" aria-hidden="true" />}
+                              <span>{isLocked ? (jalur.disabledBadge ?? jalur.shortDesc) : jalur.shortDesc}</span>
+                            </span>
                           </div>
-                          <span className="px-2.5 py-1 rounded-full bg-white/90 text-[#1e1b29] text-xs font-bold">
-                            {jalur.shortDesc}
-                          </span>
-                        </div>
 
-                        <div>
-                          <h3 className="text-base font-extrabold text-[#1e1b29] leading-snug">
-                            {jalur.label}
-                          </h3>
-                          <p className="text-xs text-[#4b4858] mt-1 leading-relaxed">{jalur.wideDesc}</p>
-                        </div>
+                          <div>
+                            <h3 className="text-base font-extrabold text-[#1e1b29] leading-snug">
+                              {jalur.label}
+                            </h3>
+                            <p className="text-xs text-[#4b4858] mt-1 leading-relaxed">{jalur.wideDesc}</p>
+                          </div>
 
-                        <div className="flex items-center justify-between text-xs font-extrabold text-[#1e1b29] pt-2 border-t border-black/10">
-                          <span>Pilih Jalur Ini</span>
-                          <ArrowRight
-                            className="w-4 h-4 transition-transform group-hover:translate-x-1"
-                            aria-hidden="true"
-                          />
-                        </div>
-                      </button>
-                    ))}
+                          <div
+                            className={`flex items-center justify-between text-xs font-extrabold pt-2 border-t border-black/10 ${
+                              isLocked ? "text-[#575468]" : "text-[#1e1b29]"
+                            }`}
+                          >
+                            <span>{isLocked ? "Tersedia di Versi Penuh" : "Pilih Jalur Ini"}</span>
+                            {isLocked ? (
+                              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                            ) : (
+                              <ArrowRight
+                                className="w-4 h-4 transition-transform group-hover:translate-x-1"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -582,15 +613,20 @@ export default function KpWizardPage() {
                   <div className="grid grid-cols-2 gap-2.5">
                     {JALUR_TILES.map((jalur) => {
                       const active = selectedJalur === jalur.id;
+                      const isLocked = Boolean(jalur.disabled);
                       return (
                         <button
                           key={jalur.id}
                           type="button"
+                          disabled={isLocked}
+                          aria-disabled={isLocked}
                           onClick={() => handleSelectJalur(jalur.id)}
                           className={`p-3 rounded-2xl flex items-center gap-2.5 text-left transition ${
-                            active
-                              ? "border-2 border-[#1e1b29] bg-white shadow-sm"
-                              : "border border-[#dfdde8] bg-white hover:border-[#9e9ab0]"
+                            isLocked
+                              ? "border border-dashed border-[#dfdde8] bg-[#f6f6f9] opacity-65 cursor-not-allowed"
+                              : active
+                                ? "border-2 border-[#1e1b29] bg-white shadow-sm"
+                                : "border border-[#dfdde8] bg-white hover:border-[#9e9ab0]"
                           }`}
                         >
                           <div
@@ -604,7 +640,10 @@ export default function KpWizardPage() {
                             <div className="text-[13px] font-extrabold text-[#1e1b29] leading-tight">
                               {jalur.label}
                             </div>
-                            <div className="text-[11px] font-medium text-[#575468]">{jalur.shortDesc}</div>
+                            <div className="text-[11px] font-medium text-[#575468] inline-flex items-center gap-1">
+                              {isLocked && <Lock className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />}
+                              <span>{isLocked ? (jalur.disabledBadge ?? jalur.shortDesc) : jalur.shortDesc}</span>
+                            </div>
                           </div>
                         </button>
                       );
