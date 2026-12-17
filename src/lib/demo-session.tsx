@@ -74,7 +74,13 @@ interface DemoSessionContextValue {
   logout: () => void;
   updateProfile: (patch: Partial<EmployeeSession>) => void;
   addVaultDoc: (doc: VaultDocumentItem) => void;
-  replaceVaultDoc: (id: string, filename: string, sizeLabel: string, nomorDokumen: string) => void;
+  replaceVaultDoc: (
+    id: string,
+    filename: string,
+    sizeLabel: string,
+    nomorDokumen: string,
+    tmtOrYear?: string,
+  ) => void;
   verifyVaultDocUmpeg: (docId: string) => void;
   upsertProposal: (proposal: KpProposalItem) => void;
   verifyProposalDoc: (
@@ -194,7 +200,7 @@ export function DemoSessionProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const replaceVaultDoc = useCallback(
-    (id: string, filename: string, sizeLabel: string, nomorDokumen: string) => {
+    (id: string, filename: string, sizeLabel: string, nomorDokumen: string, tmtOrYear?: string) => {
       setState((prev) => ({
         ...prev,
         vaultDocs: prev.vaultDocs.map((doc) => {
@@ -204,6 +210,7 @@ export function DemoSessionProvider({ children }: { children: React.ReactNode })
             standardized_filename: filename,
             size_label: sizeLabel,
             nomor_dokumen: nomorDokumen,
+            tmt_or_year: tmtOrYear?.trim() ? tmtOrYear.trim() : doc.tmt_or_year,
             version: doc.version + 1,
             status_verifikasi: "UNVERIFIED",
             compression_status: "SKIPPED_TTE",

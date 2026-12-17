@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   BadgeCheck,
   TrendingUp,
@@ -20,6 +21,8 @@ import {
   ArrowLeft,
   ArrowRight,
   FileText,
+  ShieldCheck,
+  ExternalLink,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PageHeaderBar } from "@/components/PageHeaderBar";
@@ -31,9 +34,17 @@ import {
   MASTER_EDUCATION_LEVELS,
   MASTER_RANKS,
   formatProposalStatus,
+  formatVaultStatus,
   getNextRank,
+  getPersonalVaultDocs,
   type KpProposalItem,
+  type VaultDocumentItem,
 } from "@/lib/mock-data";
+import {
+  getKpJalurStandardSpec,
+  isVaultDocAllowedForKpSlot,
+  type KpRequirementSlot,
+} from "@/lib/vault-legal-catalog";
 import { runSmoothTransition } from "@/lib/view-transition";
 import { useToast } from "@/components/ToastRegion";
 
@@ -99,9 +110,13 @@ const JALUR_TILES: {
 ];
 
 export default function KpWizardPage() {
-  const { user, proposals, upsertProposal, updateProposalStatus } = useDemoSession();
+  const { user, vaultDocs, proposals, upsertProposal, updateProposalStatus } = useDemoSession();
   const { pushToast } = useToast();
 
+  const personalVaultDocs = useMemo(
+    () => getPersonalVaultDocs(user, vaultDocs),
+    [user, vaultDocs],
+  );
   const myBtsProposal = proposals.find((p) => p.nip === user.nip && p.status === "BTS_BKN");
   const myProposals = proposals.filter((p) => p.nip === user.nip);
 
@@ -110,6 +125,7 @@ export default function KpWizardPage() {
   const [selectedJalur, setSelectedJalur] = useState<JalurKp | null>(null);
   const [isNaikJenjang, setIsNaikJenjang] = useState(true);
   const [orChoice, setOrChoice] = useState<"A" | "B">("A");
+  const [selectedVaultDocMap, setSelectedVaultDocMap] = useState<Record<string, string>>({});
   const [declaredMyAsn, setDeclaredMyAsn] = useState(false);
   const [declaredHukdis, setDeclaredHukdis] = useState(false);
   const [ssMyAsnFilename, setSsMyAsnFilename] = useState<string>("");
@@ -164,74 +180,81 @@ export default function KpWizardPage() {
 
   const duplicateInPeriod = myProposals.find((p) => p.periode_id === selectedPeriodId);
 
-  const jalurRequirementMeta: Record<
-    JalurKp,
-    {
-      title: string;
-      singleNote?: string;
-      optA?: { label: string; sub: string };
-      optB?: { label: string; sub: string };
-    }
-  > = {
-    REGULER: {
-      title: "Syarat KP Reguler (Pelaksana)",
-      singleNote:
-        "Tidak diperlukan dokumen jabatan fungsional atau diklat tambahan. SK Pangkat Terakhir dan SKP 2 tahun dari Brankas sudah mencukupi.",
-    },
-    STRUKTURAL: {
-      title: "Syarat KP Struktural & Golongan IV/a (Pilih Salah Satu)",
-      optA: { label: "Diklatpim III / PKA", sub: "Diambil dari Brankas bila tersedia" },
-      optB: { label: "STLUD Tk. II atau Ijazah S-2", sub: "Melengkapi SK Pelantikan Jabatan Struktural" },
-    },
-    FUNGSIONAL: {
-      title: isNaikJenjang
-        ? "Syarat Naik Jenjang Jabatan Fungsional (Pilih Salah Satu)"
-        : "Syarat KP Fungsional (Tetap Jenjang)",
-      singleNote: isNaikJenjang
-        ? undefined
-        : "Menggunakan PAK Konversi / Penetapan Angka Kredit tahunan yang sudah terverifikasi di Brankas.",
-      optA: isNaikJenjang
-        ? { label: "SK Kenaikan Jenjang Jabatan", sub: "Diambil otomatis dari Brankas" }
-        : undefined,
-      optB: isNaikJenjang
-        ? { label: "Peta Jabatan & Sertifikat Uji Kompetensi", sub: "Unggah jika SK jenjang belum terbit" }
-        : undefined,
-    },
-    PI: {
-      title: "Syarat Penyesuaian Ijazah (Pilih Salah Satu)",
-      optA: { label: "Sertifikat Lulus Ujian PI & Ijazah Legal", sub: "Dilengkapi transkrip nilai & izin belajar" },
-      optB: { label: "SK Tugas Belajar & Surat Pencantuman Gelar BKN", sub: "Jika penyesuaian ijazah melalui jalur tubel" },
-    },
-    TUBEL: {
-      title: "Syarat Tugas Belajar (Pilih Salah Satu)",
-      optA: { label: "SK Tugas Belajar & Ijazah Lulus Studi", sub: "Untuk pegawai yang telah menyelesaikan tugas belajar" },
-      optB: { label: "SK Tugas Belajar & Laporan Akademik Terkini", sub: "Untuk pegawai yang masih menjalani masa tugas belajar" },
-    },
-    PENGABDIAN: {
-      title: "Syarat KP Pengabdian / Pra-Pensiun (Pilih Salah Satu)",
-      optA: { label: "SK / Pengantar Batas Usia Pensiun (BUP)", sub: "Dilengkapi pernyataan bebas hukuman disiplin" },
-      optB: { label: "SK Kenaikan Pangkat Pengabdian / Cacat Dinas", sub: "Khusus pengusulan anumerta atau kondisi medis dinas" },
-    },
+  const jalurSpec = useMemo(
+    () => (selectedJalur ? getKpJalurStandardSpec(selectedJalur, isNaikJenjang) : null),
+    [selectedJalur, isNaikJenjang],
+  );
+
+  const activeRequiredSlots = useMemo(() => {
+    if (!jalurSpec) return [];
+    return jalurSpec.slots.filter((s) => !s.orGroup || s.orGroup === orChoice);
+  }, [jalurSpec, orChoice]);
+
+  // Urutkan dokumen Brankas terverifikasi lebih dulu dan hindari duplikasi SKP tahun yang sama
+  const getCompliantDocsForSlot = (
+    slot: KpRequirementSlot,
+    excludeDocId?: string,
+  ): { usable: VaultDocumentItem[]; rejected: VaultDocumentItem[] } => {
+    const rankWeight = (status: VaultDocumentItem["status_verifikasi"]) =>
+      status === "VERIFIED_OFFICIAL" ? 0 : status === "VERIFIED_UMPEG" ? 1 : status === "UNVERIFIED" ? 2 : 3;
+
+    const allMatched = personalVaultDocs
+      .filter((doc) => isVaultDocAllowedForKpSlot(doc, slot))
+      .sort((a, b) => rankWeight(a.status_verifikasi) - rankWeight(b.status_verifikasi));
+
+    const usable = allMatched.filter(
+      (doc) => doc.status_verifikasi !== "REJECTED" && doc.id !== excludeDocId,
+    );
+    const rejected = allMatched.filter((doc) => doc.status_verifikasi === "REJECTED");
+    return { usable, rejected };
   };
 
-  const activeJalurMeta = selectedJalur ? jalurRequirementMeta[selectedJalur] : null;
+  const resolvedSlotDocs = useMemo(() => {
+    const result: Record<string, VaultDocumentItem | null> = {};
+    let pickedSkp1Id: string | undefined;
+
+    for (const slot of activeRequiredSlots) {
+      const { usable } = getCompliantDocsForSlot(
+        slot,
+        slot.slotKey === "skp_2" ? pickedSkp1Id : undefined,
+      );
+      const userPickedId = selectedVaultDocMap[slot.slotKey];
+      const chosen =
+        (userPickedId ? usable.find((d) => d.id === userPickedId) : undefined) ??
+        usable[0] ??
+        null;
+      result[slot.slotKey] = chosen;
+      if (slot.slotKey === "skp_1" && chosen) {
+        pickedSkp1Id = chosen.id;
+      }
+    }
+    return result;
+  }, [activeRequiredSlots, personalVaultDocs, selectedVaultDocMap]);
+
+  const missingMandatorySlots = useMemo(
+    () => activeRequiredSlots.filter((slot) => slot.required && !resolvedSlotDocs[slot.slotKey]),
+    [activeRequiredSlots, resolvedSlotDocs],
+  );
+
   const selectedDaftarProp = myProposals.find((p) => p.id === selectedDaftarId) ?? null;
 
   function handleSelectJalur(jalurId: JalurKp) {
     runSmoothTransition(() => {
       setSelectedJalur(jalurId);
       setOrChoice("A");
+      setSelectedVaultDocMap({});
     }, wizardDetailRef);
   }
 
   function handleClearJalur() {
     runSmoothTransition(() => {
       setSelectedJalur(null);
+      setSelectedVaultDocMap({});
     });
   }
 
   function handleSaveOrSubmit(isSubmit: boolean) {
-    if (!selectedJalur) {
+    if (!selectedJalur || !jalurSpec) {
       pushToast("Pilih Jalur KP dahulu", "Tentukan salah satu jalur kenaikan pangkat.", "warning");
       return;
     }
@@ -239,6 +262,15 @@ export default function KpWizardPage() {
       pushToast(
         "Periode sudah terpakai",
         `Pilih periode lain selain ${selectedPeriod.label}.`,
+        "warning",
+      );
+      return;
+    }
+    if (isSubmit && missingMandatorySlots.length > 0) {
+      const firstMissing = missingMandatorySlots[0];
+      pushToast(
+        "Berkas Brankas belum memenuhi standar",
+        `Lengkapi/perbaiki dokumen wajib "${firstMissing.label}" di Brankas terlebih dahulu.`,
         "warning",
       );
       return;
@@ -260,12 +292,24 @@ export default function KpWizardPage() {
       return;
     }
 
-    const chosenReqDocLabel =
-      activeJalurMeta?.optA && activeJalurMeta?.optB
-        ? orChoice === "A"
-          ? activeJalurMeta.optA.label
-          : activeJalurMeta.optB.label
-        : activeJalurMeta?.title ?? `Persyaratan ${selectedJalur}`;
+    const attachedDocs: KpProposalItem["documents"] = [];
+    activeRequiredSlots.forEach((slot) => {
+      const chosen = resolvedSlotDocs[slot.slotKey];
+      if (!chosen) return;
+      const isOfficialOrUmpeg =
+        chosen.status_verifikasi === "VERIFIED_OFFICIAL" ||
+        chosen.status_verifikasi === "VERIFIED_UMPEG";
+      attachedDocs.push({
+        id: `d-${slot.slotKey}-${Date.now()}`,
+        kode_doc: chosen.kode_doc,
+        label: `${slot.label}: ${chosen.nama_doc}`,
+        filename: chosen.standardized_filename,
+        source: "AUTO_ATTACH_VAULT",
+        status: isOfficialOrUmpeg ? "VALID" : "PENDING",
+        requirement_group: slot.orGroup ? `${selectedJalur}_OR_${slot.orGroup}` : undefined,
+        preview_subtitle: `Dari Brankas · ${chosen.tmt_or_year} · No. ${chosen.nomor_dokumen}`,
+      });
+    });
 
     const newItem: KpProposalItem = {
       id: `prop-${user.nip}-${selectedPeriodId}`,
@@ -287,28 +331,7 @@ export default function KpWizardPage() {
       is_hukdis_clear: declaredHukdis,
       is_profile_verified: user.is_profile_verified,
       documents: [
-        {
-          id: `d1-${Date.now()}`,
-          kode_doc: "SK_KP_TERAKHIR",
-          label: `SK Pangkat Terakhir (${currentRankKode})`,
-          filename: `SK_KP_${user.nip}.pdf`,
-          source: "AUTO_ATTACH_VAULT",
-          status: "VALID",
-          preview_subtitle: "Dari Brankas",
-        },
-        ...(selectedJalur !== "REGULER"
-          ? [
-              {
-                id: `dreq-${Date.now()}`,
-                kode_doc: `SYARAT_${selectedJalur}`,
-                label: chosenReqDocLabel,
-                filename: `SYARAT_${selectedJalur}_${user.nip}.pdf`,
-                source: "AUTO_ATTACH_VAULT" as const,
-                status: "PENDING" as const,
-                preview_subtitle: `Syarat jalur ${selectedJalur}`,
-              },
-            ]
-          : []),
+        ...attachedDocs,
         {
           id: `d2-${Date.now()}`,
           kode_doc: "SS_MYASN",
@@ -379,7 +402,7 @@ export default function KpWizardPage() {
       {/* TAB 1: PENGAJUAN BARU — LEBAR DULU -> KLIK JALUR -> DETAIL MUNCUL LEMBUT DI SAMPING */}
       {activeTab === "wizard" && (
         <>
-          {!selectedJalur || !activeJalurMeta ? (
+          {!selectedJalur || !jalurSpec ? (
             <section className="bg-[#f6f6f9] fluid-pad flex-1 cq-panel">
               <div
                 style={{ viewTransitionName: "kp-master-panel" }}
@@ -588,6 +611,11 @@ export default function KpWizardPage() {
                         ? `Pendidikan ${currentEdu?.kode_pendidikan ?? "S-1"} sesuai target ${nextRank.kode_golongan}.`
                         : `Pendidikan ${currentEdu?.kode_pendidikan} mencapai batas ${maxEduRank?.kode_golongan}.`}
                     </li>
+                    <li>
+                      {missingMandatorySlots.length === 0
+                        ? "Semua berkas wajib dari Brankas siap diserahkan."
+                        : `${missingMandatorySlots.length} berkas wajib dari Brankas belum siap/revisi.`}
+                    </li>
                     {duplicateInPeriod && (
                       <li>
                         Usulan di {selectedPeriod.label} berstatus {formatProposalStatus(duplicateInPeriod.status)}.
@@ -597,163 +625,346 @@ export default function KpWizardPage() {
                 </div>
               </section>
 
-              {/* Panel Kanan Detail Kelengkapan Berkas */}
+              {/* Panel Kanan Detail Kelengkapan Berkas Terstandar dari Brankas */}
               <section
                 ref={wizardDetailRef}
                 tabIndex={-1}
                 className="bg-[#f6f6f9] fluid-pad flex flex-col justify-between gap-5 detail-pane-reveal focus:outline-none cq-panel"
               >
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-lg font-extrabold text-[#1e1b29]">
-                      3. Kelengkapan Berkas ({selectedJalur})
-                    </h2>
-                    <span className="px-3.5 py-1 rounded-full bg-white text-xs font-extrabold text-[#1e1b29] border border-[#ecebf2]">
-                      {currentRankKode} → {nextRank.kode_golongan}
-                    </span>
-                  </div>
+                {(() => {
+                  const standardSlots = jalurSpec.slots.filter((s) => !s.orGroup);
+                  const orSlotA = jalurSpec.slots.find((s) => s.orGroup === "A");
+                  const orSlotB = jalurSpec.slots.find((s) => s.orGroup === "B");
+                  const activeOrSlot = orChoice === "A" ? orSlotA : orSlotB;
 
-                  <div className="p-4 rounded-2xl bg-white border border-[#ecebf2] flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-bold text-[#1e1b29]">
-                        SK Pangkat Terakhir ({currentRankKode}) &amp; SKP 2 Tahun
-                      </div>
-                      <p className="text-xs text-[#575468]">Terlampir otomatis dari Brankas</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPreviewDocTitle(`SK Pangkat Terakhir (${currentRankKode}) & SKP 2 Tahun`);
-                        setPreviewDocFile(`SK_KP_${user.nip}.pdf`);
-                        previewDialogRef.current?.showModal();
-                      }}
-                      className="px-4 py-2 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs font-bold text-[#1e1b29] inline-flex items-center gap-1.5"
-                    >
-                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Pratinjau</span>
-                    </button>
-                  </div>
+                  const renderSlotPickerCard = (slot: KpRequirementSlot, compact = false) => {
+                    const excludeId =
+                      slot.slotKey === "skp_2" ? resolvedSlotDocs["skp_1"]?.id : undefined;
+                    const { usable, rejected } = getCompliantDocsForSlot(slot, excludeId);
+                    const chosenDoc = resolvedSlotDocs[slot.slotKey];
 
-                  <div className="p-4 rounded-2xl bg-white border-2 border-[#ebe1fc] space-y-3">
-                    <div className="text-xs sm:text-sm font-bold text-[#1e1b29]">{activeJalurMeta.title}</div>
-                    {activeJalurMeta.optA && activeJalurMeta.optB ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <label
-                          className={`cursor-pointer p-3.5 rounded-2xl flex items-start gap-2.5 transition ${
-                            orChoice === "A"
-                              ? "border-2 border-[#1e1b29] bg-white"
-                              : "border border-[#dfdde8] bg-[#f9f9fc]"
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="syarat_or_group"
-                            checked={orChoice === "A"}
-                            onChange={() => setOrChoice("A")}
-                            className="mt-0.5 accent-[#1e1b29]"
-                          />
+                    return (
+                      <div
+                        key={slot.slotKey}
+                        className={
+                          compact
+                            ? "rounded-2xl bg-[#f9f9fc] border border-[#e3e1ee] p-3.5 space-y-2.5"
+                            : "p-4 rounded-2xl bg-white border border-[#ecebf2] space-y-2.5"
+                        }
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
-                            <div className="text-xs font-bold text-[#1e1b29]">{activeJalurMeta.optA.label}</div>
-                            <div className="text-[11px] text-[#575468] mt-0.5">{activeJalurMeta.optA.sub}</div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-xs sm:text-sm font-extrabold text-[#1e1b29]">
+                                {slot.label}
+                              </h3>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                  slot.required
+                                    ? "bg-[#ebe1fc] text-[#1e192c]"
+                                    : "bg-[#f6f6f9] text-[#575468]"
+                                }`}
+                              >
+                                {slot.required ? "Wajib" : "Opsional"}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#575468] mt-0.5">{slot.standardRule}</p>
                           </div>
-                        </label>
-                        <label
-                          className={`cursor-pointer p-3.5 rounded-2xl flex items-start gap-2.5 transition ${
-                            orChoice === "B"
-                              ? "border-2 border-[#1e1b29] bg-white"
-                              : "border border-[#dfdde8] bg-[#f9f9fc]"
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="syarat_or_group"
-                            checked={orChoice === "B"}
-                            onChange={() => setOrChoice("B")}
-                            className="mt-0.5 accent-[#1e1b29]"
-                          />
-                          <div>
-                            <div className="text-xs font-bold text-[#1e1b29]">{activeJalurMeta.optB.label}</div>
-                            <div className="text-[11px] text-[#575468] mt-0.5">{activeJalurMeta.optB.sub}</div>
+
+                          {chosenDoc && (
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                                chosenDoc.status_verifikasi === "VERIFIED_OFFICIAL" ||
+                                chosenDoc.status_verifikasi === "VERIFIED_UMPEG"
+                                  ? "bg-[#d7eff5] text-[#1e1b29]"
+                                  : "bg-[#fdebd2] text-[#5d4b32]"
+                              }`}
+                            >
+                              {formatVaultStatus(chosenDoc.status_verifikasi)}
+                            </span>
+                          )}
+                        </div>
+
+                        {usable.length > 0 && chosenDoc ? (
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                            <div className="relative flex-1">
+                              <label htmlFor={`kp-slot-${slot.slotKey}`} className="sr-only">
+                                Pilih {slot.label} dari Brankas
+                              </label>
+                              <select
+                                id={`kp-slot-${slot.slotKey}`}
+                                value={chosenDoc.id}
+                                onChange={(e) =>
+                                  setSelectedVaultDocMap((prev) => ({
+                                    ...prev,
+                                    [slot.slotKey]: e.target.value,
+                                  }))
+                                }
+                                className="w-full appearance-none rounded-xl border border-[#dfdde8] bg-[#f6f6f9] pl-3.5 pr-9 py-2.5 text-xs font-bold text-[#1e1b29]"
+                              >
+                                {usable.map((doc) => (
+                                  <option key={doc.id} value={doc.id}>
+                                    {doc.nama_doc} · {doc.tmt_or_year} ({formatVaultStatus(doc.status_verifikasi)})
+                                  </option>
+                                ))}
+                              </select>
+                              <ChevronDown
+                                className="w-4 h-4 text-[#575468] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+                                aria-hidden="true"
+                              />
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPreviewDocTitle(chosenDoc.nama_doc);
+                                setPreviewDocFile(chosenDoc.standardized_filename);
+                                previewDialogRef.current?.showModal();
+                              }}
+                              className="px-4 py-2.5 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs font-bold text-[#1e1b29] inline-flex items-center justify-center gap-1.5 shrink-0"
+                            >
+                              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Pratinjau</span>
+                            </button>
                           </div>
-                        </label>
+                        ) : (
+                          <div
+                            className={`rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                              rejected.length > 0
+                                ? "bg-[#ffe6eb] border border-[#f5b4c1] text-[#6b1027]"
+                                : "bg-[#fdebd2]/65 border border-[#e7c494] text-[#5d4b32]"
+                            }`}
+                          >
+                            <div className="text-xs leading-relaxed">
+                              {rejected.length > 0 ? (
+                                <>
+                                  <strong>Berkas Ditolak Pemeriksa:</strong> {rejected[0].nama_doc} berstatus{" "}
+                                  <em>Perlu Revisi</em> sehingga tidak dapat diserahkan sebelum diperbaiki di Brankas.
+                                </>
+                              ) : slot.slotKey === "skp_2" ? (
+                                <>
+                                  <strong>SKP Tahun ke-2 Belum Tersedia:</strong> Standar mewajibkan 2 dokumen SKP dari tahun yang berbeda di Brankas.
+                                </>
+                              ) : (
+                                <>
+                                  <strong>Belum Tersedia di Brankas:</strong> Unggah berkas sesuai standar melalui menu Brankas terlebih dahulu.
+                                </>
+                              )}
+                            </div>
+
+                            <Link
+                              href="/vault"
+                              className="px-3.5 py-2 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
+                            >
+                              <span>{rejected.length > 0 ? "Perbaiki di Brankas" : "Lengkapi di Brankas"}</span>
+                              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                            </Link>
+                          </div>
+                        )}
+
+                        {chosenDoc && (
+                          <div className="text-[11px] font-mono text-[#575468] truncate">
+                            File terpilih: {chosenDoc.standardized_filename} · No. {chosenDoc.nomor_dokumen} ({chosenDoc.size_label})
+                          </div>
+                        )}
+
+                        {usable.length > 0 && rejected.length > 0 && (
+                          <p className="text-[11px] font-semibold text-[#6b1027]">
+                            Catatan standar: {rejected.length} berkas sejenis berstatus Perlu Revisi otomatis disaring agar tidak ikut terkirim.
+                          </p>
+                        )}
                       </div>
-                    ) : (
-                      <p className="text-xs sm:text-sm text-[#4b4858] leading-relaxed">
-                        {activeJalurMeta.singleNote}
-                      </p>
-                    )}
-                  </div>
+                    );
+                  };
 
-                  <div className="p-4 rounded-2xl bg-white border border-[#ecebf2] space-y-2.5">
-                    <h3 className="text-sm font-extrabold text-[#1e1b29]">Tangkapan Layar Profil MyASN</h3>
-                    <label className="flex flex-col items-center justify-center p-5 rounded-2xl border-2 border-dashed border-[#cfcdd9] bg-[#f6f6f9] hover:bg-[#efeff4] cursor-pointer text-center transition">
-                      <UploadCloud className="w-6 h-6 text-[#1e1b29] mb-1" aria-hidden="true" />
-                      <span className="text-xs sm:text-sm font-bold text-[#1e1b29]">
-                        {ssMyAsnFilename
-                          ? `${ssMyAsnFilename} (klik untuk ganti)`
-                          : "Klik untuk memilih berkas tangkapan layar MyASN"}
-                      </span>
-                      <span className="text-xs text-[#575468] mt-0.5">PNG / JPG / PDF maksimal 2 MB</span>
-                      <input
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) {
-                            setSsMyAsnFilename(f.name);
-                            pushToast("Lampiran dipilih", f.name);
-                          }
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
+                  return (
+                    <>
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h2 className="text-lg font-extrabold text-[#1e1b29]">
+                            3. Kelengkapan Berkas Terstandar ({selectedJalur})
+                          </h2>
+                          <span className="px-3.5 py-1 rounded-full bg-white text-xs font-extrabold text-[#1e1b29] border border-[#ecebf2]">
+                            {currentRankKode} → {nextRank.kode_golongan}
+                          </span>
+                        </div>
 
-                <div className="p-5 rounded-[22px] bg-white border border-[#ecebf2] space-y-4">
-                  <div className="space-y-2.5">
-                    <label className="flex items-start gap-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={declaredMyAsn}
-                        onChange={(e) => setDeclaredMyAsn(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 rounded accent-[#1e1b29]"
-                      />
-                      <span className="text-xs sm:text-sm font-medium text-[#1e1b29]">
-                        Data profil saya di MyASN BKN sudah sesuai dan diperbarui.
-                      </span>
-                    </label>
-                    <label className="flex items-start gap-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={declaredHukdis}
-                        onChange={(e) => setDeclaredHukdis(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 rounded accent-[#1e1b29]"
-                      />
-                      <span className="text-xs sm:text-sm font-medium text-[#1e1b29]">
-                        Tidak sedang menjalani hukuman disiplin sedang/berat atau cuti di luar tanggungan negara.
-                      </span>
-                    </label>
-                  </div>
+                        <div className="rounded-2xl bg-[#d7eff5]/65 border border-[#b4dfe9] px-4 py-3 flex items-start gap-2.5 text-xs text-[#1e1b29]">
+                          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#194a54]" aria-hidden="true" />
+                          <div>
+                            <strong>Standar Penyerahan Berkas Aktif:</strong> Pilih dokumen langsung dari{" "}
+                            <strong>Brankas Dokumen</strong>. Setiap kotak hanya menampilkan jenis berkas yang sesuai syarat resmi jalur{" "}
+                            <strong>{selectedJalur}</strong> dan otomatis menolak berkas berstatus <em>Perlu Revisi</em>.
+                          </div>
+                        </div>
 
-                  <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-[#f3f3f6]">
-                    <button
-                      type="button"
-                      onClick={() => handleSaveOrSubmit(false)}
-                      className="px-5 py-2.5 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs sm:text-sm font-bold text-[#1e1b29] transition"
-                    >
-                      Simpan Draf
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSaveOrSubmit(true)}
-                      className="px-5 py-2.5 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-xs sm:text-sm font-bold text-white inline-flex items-center gap-2 transition"
-                    >
-                      <span>Kirim ke Umpeg OPD</span>
-                      <Send className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
+                        {standardSlots.map((slot) => renderSlotPickerCard(slot))}
+
+                        {orSlotA && orSlotB && jalurSpec.orGroupTitle ? (
+                          <div className="p-4 rounded-2xl bg-white border-2 border-[#ebe1fc] space-y-3">
+                            <div className="text-xs sm:text-sm font-bold text-[#1e1b29]">
+                              {jalurSpec.orGroupTitle}
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <label
+                                className={`cursor-pointer p-3.5 rounded-2xl flex items-start gap-2.5 transition ${
+                                  orChoice === "A"
+                                    ? "border-2 border-[#1e1b29] bg-white"
+                                    : "border border-[#dfdde8] bg-[#f9f9fc]"
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="syarat_or_group"
+                                  checked={orChoice === "A"}
+                                  onChange={() => setOrChoice("A")}
+                                  className="mt-0.5 accent-[#1e1b29]"
+                                />
+                                <div>
+                                  <div className="text-xs font-bold text-[#1e1b29]">
+                                    {orSlotA.orOptionTitle ?? orSlotA.label}
+                                  </div>
+                                  <div className="text-[11px] text-[#575468] mt-0.5">
+                                    {orSlotA.orOptionSub ?? orSlotA.standardRule}
+                                  </div>
+                                </div>
+                              </label>
+                              <label
+                                className={`cursor-pointer p-3.5 rounded-2xl flex items-start gap-2.5 transition ${
+                                  orChoice === "B"
+                                    ? "border-2 border-[#1e1b29] bg-white"
+                                    : "border border-[#dfdde8] bg-[#f9f9fc]"
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="syarat_or_group"
+                                  checked={orChoice === "B"}
+                                  onChange={() => setOrChoice("B")}
+                                  className="mt-0.5 accent-[#1e1b29]"
+                                />
+                                <div>
+                                  <div className="text-xs font-bold text-[#1e1b29]">
+                                    {orSlotB.orOptionTitle ?? orSlotB.label}
+                                  </div>
+                                  <div className="text-[11px] text-[#575468] mt-0.5">
+                                    {orSlotB.orOptionSub ?? orSlotB.standardRule}
+                                  </div>
+                                </div>
+                              </label>
+                            </div>
+
+                            {activeOrSlot && renderSlotPickerCard(activeOrSlot, true)}
+                          </div>
+                        ) : (
+                          jalurSpec.singleNote && (
+                            <div className="p-4 rounded-2xl bg-white border border-[#ebe1fc] text-xs sm:text-sm text-[#4b4858] leading-relaxed">
+                              {jalurSpec.singleNote}
+                            </div>
+                          )
+                        )}
+
+                        <div className="p-4 rounded-2xl bg-white border border-[#ecebf2] space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="text-sm font-extrabold text-[#1e1b29]">
+                              Tangkapan Layar Profil MyASN
+                            </h3>
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#ebe1fc] text-[#1e192c] text-[11px] font-bold">
+                              Wajib Periode Ini
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#575468]">
+                            Standar format: hanya menerima PNG, JPG, atau PDF maksimal 2 MB.
+                          </p>
+                          <label className="flex flex-col items-center justify-center p-5 rounded-2xl border-2 border-dashed border-[#cfcdd9] bg-[#f6f6f9] hover:bg-[#efeff4] cursor-pointer text-center transition">
+                            <UploadCloud className="w-6 h-6 text-[#1e1b29] mb-1" aria-hidden="true" />
+                            <span className="text-xs sm:text-sm font-bold text-[#1e1b29]">
+                              {ssMyAsnFilename
+                                ? `${ssMyAsnFilename} (klik untuk ganti)`
+                                : "Klik untuk memilih berkas tangkapan layar MyASN"}
+                            </span>
+                            <span className="text-xs text-[#575468] mt-0.5">PNG / JPG / PDF maksimal 2 MB</span>
+                            <input
+                              type="file"
+                              accept=".pdf,.jpg,.jpeg,.png"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (!f) return;
+                                const extOk = /\.(pdf|jpe?g|png)$/i.test(f.name);
+                                if (!extOk) {
+                                  pushToast(
+                                    "Format berkas ditolak",
+                                    "Lampiran MyASN wajib berformat PNG, JPG, atau PDF.",
+                                    "warning",
+                                  );
+                                  e.target.value = "";
+                                  return;
+                                }
+                                if (f.size > 2 * 1024 * 1024) {
+                                  pushToast(
+                                    "Ukuran berkas melebihi standar",
+                                    "Ukuran maksimal lampiran MyASN adalah 2 MB.",
+                                    "warning",
+                                  );
+                                  e.target.value = "";
+                                  return;
+                                }
+                                setSsMyAsnFilename(f.name);
+                                pushToast("Lampiran MyASN dipilih", f.name);
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+
+                      <div className="p-5 rounded-[22px] bg-white border border-[#ecebf2] space-y-4">
+                        <div className="space-y-2.5">
+                          <label className="flex items-start gap-2.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={declaredMyAsn}
+                              onChange={(e) => setDeclaredMyAsn(e.target.checked)}
+                              className="mt-0.5 w-4 h-4 rounded accent-[#1e1b29]"
+                            />
+                            <span className="text-xs sm:text-sm font-medium text-[#1e1b29]">
+                              Data profil saya di MyASN BKN sudah sesuai dan diperbarui.
+                            </span>
+                          </label>
+                          <label className="flex items-start gap-2.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={declaredHukdis}
+                              onChange={(e) => setDeclaredHukdis(e.target.checked)}
+                              className="mt-0.5 w-4 h-4 rounded accent-[#1e1b29]"
+                            />
+                            <span className="text-xs sm:text-sm font-medium text-[#1e1b29]">
+                              Tidak sedang menjalani hukuman disiplin sedang/berat atau cuti di luar tanggungan negara.
+                            </span>
+                          </label>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-[#f3f3f6]">
+                          <button
+                            type="button"
+                            onClick={() => handleSaveOrSubmit(false)}
+                            className="px-5 py-2.5 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs sm:text-sm font-bold text-[#1e1b29] transition"
+                          >
+                            Simpan Draf
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSaveOrSubmit(true)}
+                            className="px-5 py-2.5 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-xs sm:text-sm font-bold text-white inline-flex items-center gap-2 transition"
+                          >
+                            <span>Kirim ke Umpeg OPD</span>
+                            <Send className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
               </section>
             </div>
           )}

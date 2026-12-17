@@ -236,7 +236,7 @@ export function getPersonalVaultDocs(
   defaultDocs: VaultDocumentItem[],
 ): VaultDocumentItem[] {
   if (user.status_kepegawaian !== "PPPK") return defaultDocs;
-  return [
+  const basePppkDocs: VaultDocumentItem[] = [
     {
       id: "pppk-1",
       owner_nip: user.nip,
@@ -244,7 +244,7 @@ export function getPersonalVaultDocs(
       kode_doc: "SK_PPPK",
       nama_doc: "SK Pengangkatan & Perjanjian Kerja PPPK",
       category_id: "single",
-      category_label: "Identitas & SK Dasar",
+      category_label: "Identitas & Dasar",
       storage_behavior: "SINGLE",
       standardized_filename: `SK_PPPK_${user.nip}.pdf`,
       nomor_dokumen: "810/088/BKPSDM/2024",
@@ -263,7 +263,7 @@ export function getPersonalVaultDocs(
       kode_doc: "SKP_TAHUNAN",
       nama_doc: "SKP e-Kinerja Tahun 2025",
       category_id: "yearly",
-      category_label: "Kinerja SKP Tahunan",
+      category_label: "Kinerja SKP",
       storage_behavior: "PERIODIC_YEARLY",
       standardized_filename: `SKP_2025_${user.nip}.pdf`,
       nomor_dokumen: "eKinerja-TTE-2025-214",
@@ -279,11 +279,11 @@ export function getPersonalVaultDocs(
       id: "pppk-3",
       owner_nip: user.nip,
       owner_name: user.nama_lengkap,
-      kode_doc: "IJAZAH_TERAKHIR",
+      kode_doc: "IJAZAH_DIII",
       nama_doc: "Ijazah & Transkrip Diploma III",
       category_id: "pendidikan",
       category_label: "Pendidikan & Ijazah",
-      storage_behavior: "SINGLE",
+      storage_behavior: "CHRONOLOGICAL",
       standardized_filename: `IJAZAH_DIII_${user.nip}.pdf`,
       nomor_dokumen: "POLTEKKES-0192/2021",
       tmt_or_year: "Lulus 2021",
@@ -314,11 +314,18 @@ export function getPersonalVaultDocs(
       archived_versions: [],
     },
   ];
+  const userSessionDocs = defaultDocs.filter((d) => d.owner_nip === user.nip);
+  const overriddenIds = new Set(userSessionDocs.map((d) => d.id));
+  return [...userSessionDocs, ...basePppkDocs.filter((d) => !overriddenIds.has(d.id))];
 }
 
 export const MASTER_RANKS: MasterRank[] = [
   { id: 1, kode_golongan: "I/a", nama_pangkat: "Juru Muda", sort_order: 1 },
+  { id: 2, kode_golongan: "I/b", nama_pangkat: "Juru Muda Tk. I", sort_order: 2 },
+  { id: 3, kode_golongan: "I/c", nama_pangkat: "Juru", sort_order: 3 },
+  { id: 4, kode_golongan: "I/d", nama_pangkat: "Juru Tk. I", sort_order: 4 },
   { id: 5, kode_golongan: "II/a", nama_pangkat: "Pengatur Muda", sort_order: 5 },
+  { id: 6, kode_golongan: "II/b", nama_pangkat: "Pengatur Muda Tk. I", sort_order: 6 },
   { id: 7, kode_golongan: "II/c", nama_pangkat: "Pengatur", sort_order: 7 },
   { id: 8, kode_golongan: "II/d", nama_pangkat: "Pengatur Tk. I", sort_order: 8 },
   { id: 9, kode_golongan: "III/a", nama_pangkat: "Penata Muda", sort_order: 9 },
@@ -328,6 +335,8 @@ export const MASTER_RANKS: MasterRank[] = [
   { id: 13, kode_golongan: "IV/a", nama_pangkat: "Pembina", sort_order: 13 },
   { id: 14, kode_golongan: "IV/b", nama_pangkat: "Pembina Tk. I", sort_order: 14 },
   { id: 15, kode_golongan: "IV/c", nama_pangkat: "Pembina Utama Muda", sort_order: 15 },
+  { id: 16, kode_golongan: "IV/d", nama_pangkat: "Pembina Utama Madya", sort_order: 16 },
+  { id: 17, kode_golongan: "IV/e", nama_pangkat: "Pembina Utama", sort_order: 17 },
 ];
 
 export function getNextRank(currentRankId?: number | null): MasterRank {
