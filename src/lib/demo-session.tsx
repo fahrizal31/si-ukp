@@ -37,7 +37,7 @@ interface DemoState {
   auditLogs: AuditLogItem[];
 }
 
-const STORAGE_KEY = "si_ukp_ui_demo_v24";
+const STORAGE_KEY = "si_ukp_ui_demo_v25";
 
 function createInitialState(): DemoState {
   return {
@@ -81,6 +81,23 @@ interface DemoSessionContextValue {
     nomorDokumen: string,
     tmtOrYear?: string,
   ) => void;
+  editVaultDocMeta: (
+    id: string,
+    patch: Partial<
+      Pick<
+        VaultDocumentItem,
+        | "kode_doc"
+        | "nama_doc"
+        | "category_id"
+        | "category_label"
+        | "storage_behavior"
+        | "nomor_dokumen"
+        | "tmt_or_year"
+        | "standardized_filename"
+      >
+    >,
+  ) => void;
+  deleteVaultDoc: (id: string) => void;
   verifyVaultDocUmpeg: (docId: string) => void;
   upsertProposal: (proposal: KpProposalItem) => void;
   verifyProposalDoc: (
@@ -240,6 +257,38 @@ export function DemoSessionProvider({ children }: { children: React.ReactNode })
           ? { ...doc, status_verifikasi: "VERIFIED_UMPEG", is_locked: true, catatan_revisi: undefined }
           : doc,
       ),
+    }));
+  }, []);
+
+  const editVaultDocMeta = useCallback(
+    (
+      id: string,
+      patch: Partial<
+        Pick<
+          VaultDocumentItem,
+          | "kode_doc"
+          | "nama_doc"
+          | "category_id"
+          | "category_label"
+          | "storage_behavior"
+          | "nomor_dokumen"
+          | "tmt_or_year"
+          | "standardized_filename"
+        >
+      >,
+    ) => {
+      setState((prev) => ({
+        ...prev,
+        vaultDocs: prev.vaultDocs.map((doc) => (doc.id === id ? { ...doc, ...patch } : doc)),
+      }));
+    },
+    [],
+  );
+
+  const deleteVaultDoc = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      vaultDocs: prev.vaultDocs.filter((doc) => doc.id !== id),
     }));
   }, []);
 
@@ -466,6 +515,8 @@ export function DemoSessionProvider({ children }: { children: React.ReactNode })
         updateProfile,
         addVaultDoc,
         replaceVaultDoc,
+        editVaultDocMeta,
+        deleteVaultDoc,
         verifyVaultDocUmpeg,
         upsertProposal,
         verifyProposalDoc,

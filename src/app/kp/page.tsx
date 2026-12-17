@@ -41,7 +41,9 @@ import {
   type VaultDocumentItem,
 } from "@/lib/mock-data";
 import {
+  analyzeKpEligibility,
   getKpJalurStandardSpec,
+  isFungsionalRankJenjangChange,
   isVaultDocAllowedForKpSlot,
   type KpRequirementSlot,
 } from "@/lib/vault-legal-catalog";
@@ -157,32 +159,49 @@ export default function KpWizardPage() {
   const selectedPeriod =
     KP_PERIODS_2027.find((p) => p.id === selectedPeriodId) ?? KP_PERIODS_2027[3];
 
-  if (user.status_kepegawaian !== "PNS") {
-    return (
-      <AppShell user={user}>
-        <RbacGuard
-          title="Usul Kenaikan Pangkat Khusus PNS"
-          requiredSummary="Pegawai Negeri Sipil (PNS)"
-          reason={`Status akun Anda saat ini adalah ${user.status_kepegawaian}. Pengajuan kenaikan pangkat hanya tersedia bagi PNS, sedangkan arsip tetap dapat dikelola di Brankas.`}
-          suggestedPersonaKey="pns_bts"
-          suggestedPersonaLabel="Pegawai PNS"
-        />
-      </AppShell>
-    );
-  }
-
   const currentRankKode = user.current_rank?.kode_golongan ?? "III/c";
   const nextRank = getNextRank(user.current_rank_id);
   const currentEdu = MASTER_EDUCATION_LEVELS.find((e) => e.id === user.education_level_id);
   const maxEduRank = MASTER_RANKS.find((r) => r.id === currentEdu?.max_regular_rank_id);
-  const withinEducationLimit =
-    !maxEduRank || nextRank.sort_order <= maxEduRank.sort_order || selectedJalur !== "REGULER";
 
   const duplicateInPeriod = myProposals.find((p) => p.periode_id === selectedPeriodId);
 
   const jalurSpec = useMemo(
-    () => (selectedJalur ? getKpJalurStandardSpec(selectedJalur, isNaikJenjang) : null),
-    [selectedJalur, isNaikJenjang],
+    () =>
+      selectedJalur
+        ? getKpJalurStandardSpec(selectedJalur, {
+            currentRankCode: currentRankKode,
+            targetRankCode: nextRank.kode_golongan,
+            isNaikJenjang,
+          })
+        : null,
+    [selectedJalur, currentRankKode, nextRank.kode_golongan, isNaikJenjang],
+  );
+
+  const eligibility = useMemo(
+    () =>
+      selectedJalur
+        ? analyzeKpEligibility({
+            user,
+            periodId: selectedPeriodId,
+            jalur: selectedJalur,
+            nextRank,
+            currentEdu,
+            maxEduRank,
+            duplicateInPeriod,
+            vaultDocs: personalVaultDocs,
+          })
+        : null,
+    [
+      user,
+      selectedPeriodId,
+      selectedJalur,
+      nextRank,
+      currentEdu,
+      maxEduRank,
+      duplicateInPeriod,
+      personalVaultDocs,
+    ],
   );
 
   const activeRequiredSlots = useMemo(() => {
@@ -190,7 +209,7 @@ export default function KpWizardPage() {
     return jalurSpec.slots.filter((s) => !s.orGroup || s.orGroup === orChoice);
   }, [jalurSpec, orChoice]);
 
-  // Urutkan dokumen Brankas terverifikasi lebih dulu dan hindari duplikasi SKP tahun yang sama
+  // Urutkan dokumen Brankas terverifikasi lebih dulu, kunci golongan saat ini, dan hindari duplikasi SKP tahun yang sama
   const getCompliantDocsForSlot = (
     slot: KpRequirementSlot,
     excludeDocId?: string,
@@ -199,12 +218,18 @@ export default function KpWizardPage() {
       status === "VERIFIED_OFFICIAL" ? 0 : status === "VERIFIED_UMPEG" ? 1 : status === "UNVERIFIED" ? 2 : 3;
 
     const allMatched = personalVaultDocs
-      .filter((doc) => isVaultDocAllowedForKpSlot(doc, slot))
+      .filter((doc) => isVaultDocAllowedForKpSlot(doc, slot, currentRankKode))
       .sort((a, b) => rankWeight(a.status_verifikasi) - rankWeight(b.status_verifikasi));
 
-    const usable = allMatched.filter(
+    let usable = allMatched.filter(
       (doc) => doc.status_verifikasi !== "REJECTED" && doc.id !== excludeDocId,
     );
+    if (slot.matchCurrentRankOnly) {
+      const exactRankSk = usable.filter((d) => d.kode_doc !== "SK_PNS");
+      if (exactRankSk.length > 0) {
+        usable = exactRankSk;
+      }
+    }
     const rejected = allMatched.filter((doc) => doc.status_verifikasi === "REJECTED");
     return { usable, rejected };
   };
@@ -229,12 +254,26 @@ export default function KpWizardPage() {
       }
     }
     return result;
-  }, [activeRequiredSlots, personalVaultDocs, selectedVaultDocMap]);
+  }, [activeRequiredSlots, personalVaultDocs, selectedVaultDocMap, currentRankKode]);
 
   const missingMandatorySlots = useMemo(
     () => activeRequiredSlots.filter((slot) => slot.required && !resolvedSlotDocs[slot.slotKey]),
     [activeRequiredSlots, resolvedSlotDocs],
   );
+
+  if (user.status_kepegawaian !== "PNS") {
+    return (
+      <AppShell user={user}>
+        <RbacGuard
+          title="Usul Kenaikan Pangkat Khusus PNS"
+          requiredSummary="Pegawai Negeri Sipil (PNS)"
+          reason={`Status akun Anda saat ini adalah ${user.status_kepegawaian}. Pengajuan kenaikan pangkat hanya tersedia bagi PNS, sedangkan arsip tetap dapat dikelola di Brankas.`}
+          suggestedPersonaKey="pns_bts"
+          suggestedPersonaLabel="Pegawai PNS"
+        />
+      </AppShell>
+    );
+  }
 
   const selectedDaftarProp = myProposals.find((p) => p.id === selectedDaftarId) ?? null;
 
@@ -243,6 +282,11 @@ export default function KpWizardPage() {
       setSelectedJalur(jalurId);
       setOrChoice("A");
       setSelectedVaultDocMap({});
+      if (jalurId === "FUNGSIONAL") {
+        setIsNaikJenjang(
+          isFungsionalRankJenjangChange(currentRankKode, nextRank.kode_golongan),
+        );
+      }
     }, wizardDetailRef);
   }
 
@@ -258,10 +302,10 @@ export default function KpWizardPage() {
       pushToast("Pilih Jalur KP dahulu", "Tentukan salah satu jalur kenaikan pangkat.", "warning");
       return;
     }
-    if (duplicateInPeriod && isSubmit) {
+    if (isSubmit && eligibility && eligibility.blockers.length > 0) {
       pushToast(
-        "Periode sudah terpakai",
-        `Pilih periode lain selain ${selectedPeriod.label}.`,
+        "Belum memenuhi syarat jalur KP",
+        eligibility.blockers[0],
         "warning",
       );
       return;
@@ -586,43 +630,68 @@ export default function KpWizardPage() {
                   </label>
                 )}
 
-                <div
-                  className={`p-4 rounded-2xl border space-y-2 ${
-                    duplicateInPeriod || !withinEducationLimit
-                      ? "bg-[#fdebd2] border-[#e7c494]"
-                      : "bg-[#ebe1fc]/70 border-[#d6c5f5]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-[#1e1b29]">
-                      {duplicateInPeriod ? "Periode Sudah Ada Usulan" : "Cek Syarat: Memenuhi"}
-                    </span>
-                    {duplicateInPeriod ? (
-                      <AlertTriangle className="w-4 h-4 text-[#5d4b32]" aria-hidden="true" />
-                    ) : (
-                      <BadgeCheck className="w-4 h-4 text-[#1e1b29]" aria-hidden="true" />
-                    )}
-                  </div>
+                {eligibility && (
+                  <div
+                    className={`p-4 rounded-2xl border space-y-2.5 ${
+                      eligibility.blockers.length > 0
+                        ? "bg-[#ffe6eb] border-[#f5b4c1]"
+                        : eligibility.warnings.length > 0 || missingMandatorySlots.length > 0
+                          ? "bg-[#fdebd2] border-[#e7c494]"
+                          : "bg-[#ebe1fc]/70 border-[#d6c5f5]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`text-xs font-extrabold ${
+                          eligibility.blockers.length > 0 ? "text-[#6b1027]" : "text-[#1e1b29]"
+                        }`}
+                      >
+                        {eligibility.blockers.length > 0
+                          ? "Cek Syarat: Belum Memenuhi"
+                          : eligibility.warnings.length > 0 || missingMandatorySlots.length > 0
+                            ? "Cek Syarat: Perlu Perhatian"
+                            : "Cek Syarat: Memenuhi"}
+                      </span>
+                      {eligibility.blockers.length > 0 ||
+                      eligibility.warnings.length > 0 ||
+                      missingMandatorySlots.length > 0 ? (
+                        <AlertTriangle
+                          className={`w-4 h-4 shrink-0 ${
+                            eligibility.blockers.length > 0 ? "text-[#6b1027]" : "text-[#5d4b32]"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <BadgeCheck className="w-4 h-4 text-[#1e1b29] shrink-0" aria-hidden="true" />
+                      )}
+                    </div>
 
-                  <ul className="space-y-1 text-xs text-[#3b344b]">
-                    <li>Masa pangkat {currentRankKode} memenuhi syarat minimal.</li>
-                    <li>
-                      {withinEducationLimit
-                        ? `Pendidikan ${currentEdu?.kode_pendidikan ?? "S-1"} sesuai target ${nextRank.kode_golongan}.`
-                        : `Pendidikan ${currentEdu?.kode_pendidikan} mencapai batas ${maxEduRank?.kode_golongan}.`}
-                    </li>
-                    <li>
-                      {missingMandatorySlots.length === 0
-                        ? "Semua berkas wajib dari Brankas siap diserahkan."
-                        : `${missingMandatorySlots.length} berkas wajib dari Brankas belum siap/revisi.`}
-                    </li>
-                    {duplicateInPeriod && (
-                      <li>
-                        Usulan di {selectedPeriod.label} berstatus {formatProposalStatus(duplicateInPeriod.status)}.
+                    <ul className="space-y-1.5 text-xs text-[#2b2638]">
+                      {eligibility.checks.map((chk) => (
+                        <li key={chk.id} className="leading-relaxed">
+                          <span
+                            className={`font-bold ${
+                              chk.status === "BLOCK"
+                                ? "text-[#6b1027]"
+                                : chk.status === "WARNING"
+                                  ? "text-[#5d4b32]"
+                                  : "text-[#1e1b29]"
+                            }`}
+                          >
+                            {chk.label}:
+                          </span>{" "}
+                          {chk.detail}
+                        </li>
+                      ))}
+                      <li className="leading-relaxed">
+                        <span className="font-bold text-[#1e1b29]">Berkas Brankas:</span>{" "}
+                        {missingMandatorySlots.length === 0
+                          ? `Semua berkas wajib ${currentRankKode} → ${nextRank.kode_golongan} siap diserahkan.`
+                          : `${missingMandatorySlots.length} berkas wajib belum siap/masih perlu revisi.`}
                       </li>
-                    )}
-                  </ul>
-                </div>
+                    </ul>
+                  </div>
+                )}
               </section>
 
               {/* Panel Kanan Detail Kelengkapan Berkas Terstandar dari Brankas */}

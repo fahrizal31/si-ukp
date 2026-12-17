@@ -11,7 +11,8 @@ import {
   FolderOpen,
   Scale,
   Plus,
-  CheckCircle2,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PageHeaderBar } from "@/components/PageHeaderBar";
@@ -25,8 +26,10 @@ import {
   type VaultDocumentItem,
 } from "@/lib/mock-data";
 import {
+  PPPK_LEGAL_BASIS,
   VAULT_LEGAL_BASIS,
   buildVaultSlotCatalog,
+  getVaultCategoryConfigs,
   matchVaultDocToSlot,
   type VaultLegalSlotTemplate,
 } from "@/lib/vault-legal-catalog";
@@ -35,240 +38,261 @@ import { useToast } from "@/components/ToastRegion";
 
 type CategoryFilter = "all" | "single" | "chrono" | "jabatan" | "pendidikan" | "yearly";
 
-const CATEGORY_LABELS: Record<Exclude<CategoryFilter, "all">, string> = {
-  single: "Identitas & Dasar",
-  chrono: "Kepangkatan & Gaji",
-  jabatan: "Jabatan & Kompetensi",
-  pendidikan: "Pendidikan & Ijazah",
-  yearly: "Kinerja SKP",
-};
-
-type VaultDisplayEntry =
-  | {
-      hasFile: true;
-      id: string;
-      doc: VaultDocumentItem;
-      legalSlot?: VaultLegalSlotTemplate;
-    }
-  | {
-      hasFile: false;
-      id: string;
-      slot: VaultLegalSlotTemplate;
-    };
-
-const RANK_GROUPS: { groupLabel: string; prefix: string }[] = [
-  { groupLabel: "Golongan I (Juru)", prefix: "I/" },
-  { groupLabel: "Golongan II (Pengatur)", prefix: "II/" },
-  { groupLabel: "Golongan III (Penata)", prefix: "III/" },
-  { groupLabel: "Golongan IV (Pembina)", prefix: "IV/" },
-];
+const SKP_YEAR_OPTIONS = ["2027", "2026", "2025", "2024", "2023", "2022", "2021"];
 
 export default function VaultPage() {
-  const { user, vaultDocs, addVaultDoc, replaceVaultDoc } = useDemoSession();
+  const {
+    user,
+    vaultDocs,
+    addVaultDoc,
+    replaceVaultDoc,
+    editVaultDocMeta,
+    deleteVaultDoc,
+  } = useDemoSession();
   const { pushToast } = useToast();
 
   const [category, setCategory] = useState<CategoryFilter>("all");
+  const [subFilter, setSubFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+  const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [showLegalBasis, setShowLegalBasis] = useState(false);
-  const [showRankBoardOnAll, setShowRankBoardOnAll] = useState(false);
 
+  // Dialog states
   const [historyDoc, setHistoryDoc] = useState<VaultDocumentItem | null>(null);
   const [replaceTarget, setReplaceTarget] = useState<VaultDocumentItem | null>(null);
-  const [uploadSlotTarget, setUploadSlotTarget] = useState<VaultLegalSlotTemplate | null>(null);
-  const [isCustomAddMode, setIsCustomAddMode] = useState(false);
+  const [editTarget, setEditTarget] = useState<VaultDocumentItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<VaultDocumentItem | null>(null);
 
-  const [docTypeCode, setDocTypeCode] = useState("SK_KP_CUSTOM");
-  const [customCategory, setCustomCategory] =
-    useState<VaultDocumentItem["category_id"]>("chrono");
-  const [customDocTitle, setCustomDocTitle] = useState("");
-  const [customRankCode, setCustomRankCode] = useState("I/a");
-  const [nomorDokumen, setNomorDokumen] = useState("");
-  const [tmtOrYear, setTmtOrYear] = useState("2026");
+  // Form states (Add / Replace / Edit)
+  const [formCategory, setFormCategory] = useState<VaultDocumentItem["category_id"]>("chrono");
+  const [formTemplateId, setFormTemplateId] = useState<string>("SK_KP_RANK");
+  const [formRankCode, setFormRankCode] = useState<string>(
+    user.current_rank?.kode_golongan ?? "III/b",
+  );
+  const [formSkpYear, setFormSkpYear] = useState<string>("2026");
+  const [formCustomTitle, setFormCustomTitle] = useState<string>("");
+  const [nomorDokumen, setNomorDokumen] = useState<string>("");
+  const [tmtOrYear, setTmtOrYear] = useState<string>("2026");
   const [simulatedSizeMb, setSimulatedSizeMb] = useState<number>(1.4);
   const [selectedFileName, setSelectedFileName] = useState<string>("");
 
   const detailPaneRef = useRef<HTMLElement>(null);
   const historyDialogRef = useRef<HTMLDialogElement>(null);
   const uploadDialogRef = useRef<HTMLDialogElement>(null);
+  const editDialogRef = useRef<HTMLDialogElement>(null);
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
 
+  const isPppk = user.status_kepegawaian === "PPPK";
   const visibleVaultDocs = getPersonalVaultDocs(user, vaultDocs);
+
+  const categoryConfigs = useMemo(
+    () => getVaultCategoryConfigs(user.status_kepegawaian),
+    [user.status_kepegawaian],
+  );
+
+  const getCategoryFullLabel = (catId: VaultDocumentItem["category_id"]) =>
+    categoryConfigs.find((c) => c.id === catId)?.fullLabel ?? catId;
+
+  const legalBasisList = isPppk ? PPPK_LEGAL_BASIS : VAULT_LEGAL_BASIS;
 
   const slotCatalog = useMemo(
     () => buildVaultSlotCatalog(user.status_kepegawaian),
     [user.status_kepegawaian],
   );
 
-  const uploadedEntries: VaultDisplayEntry[] = visibleVaultDocs.map((doc) => ({
-    hasFile: true,
-    id: doc.id,
-    doc,
-    legalSlot: slotCatalog.find((slot) => matchVaultDocToSlot(doc, slot)),
-  }));
-
-  const missingEntries: VaultDisplayEntry[] = slotCatalog
-    .filter((slot) => !visibleVaultDocs.some((doc) => matchVaultDocToSlot(doc, slot)))
-    .sort((a, b) => Number(Boolean(b.isCoreMandatory)) - Number(Boolean(a.isCoreMandatory)))
-    .map((slot) => ({ hasFile: false, id: slot.slotId, slot }));
-
-  const allEntries: VaultDisplayEntry[] = [...uploadedEntries, ...missingEntries];
-
-  const coreSlots = slotCatalog.filter((s) => s.isCoreMandatory);
-  const coreUploadedCount = coreSlots.filter((slot) =>
-    visibleVaultDocs.some((doc) => matchVaultDocToSlot(doc, slot)),
-  ).length;
-  const corePercent = Math.round((coreUploadedCount / Math.max(coreSlots.length, 1)) * 100);
-
-  const rankSlots = slotCatalog.filter((s) => s.isRankStep);
-  const rankUploadedCount = rankSlots.filter((slot) =>
-    visibleVaultDocs.some((doc) => matchVaultDocToSlot(doc, slot)),
-  ).length;
-
   const categoryTiles: { id: CategoryFilter; label: string; count: number }[] = [
-    { id: "all", label: "Semua Arsip", count: allEntries.length },
-    {
-      id: "single",
-      label: "SK Dasar",
-      count: allEntries.filter((e) => (e.hasFile ? e.doc.category_id : e.slot.category_id) === "single")
-        .length,
-    },
-    {
-      id: "chrono",
-      label: "Pangkat & Gaji",
-      count: allEntries.filter((e) => (e.hasFile ? e.doc.category_id : e.slot.category_id) === "chrono")
-        .length,
-    },
-    {
-      id: "jabatan",
-      label: "Jabatan",
-      count: allEntries.filter((e) => (e.hasFile ? e.doc.category_id : e.slot.category_id) === "jabatan")
-        .length,
-    },
-    {
-      id: "pendidikan",
-      label: "Pendidikan",
-      count: allEntries.filter(
-        (e) => (e.hasFile ? e.doc.category_id : e.slot.category_id) === "pendidikan",
-      ).length,
-    },
-    {
-      id: "yearly",
-      label: "SKP Tahunan",
-      count: allEntries.filter((e) => (e.hasFile ? e.doc.category_id : e.slot.category_id) === "yearly")
-        .length,
-    },
+    { id: "all", label: "Semua Arsip", count: visibleVaultDocs.length },
+    ...categoryConfigs.map((cfg) => ({
+      id: cfg.id,
+      label: cfg.tabLabel,
+      count: visibleVaultDocs.filter((d) => d.category_id === cfg.id).length,
+    })),
   ];
+
+  const activeCategoryConfig =
+    category === "all" ? null : categoryConfigs.find((c) => c.id === category) ?? null;
 
   const verifiedCount = visibleVaultDocs.filter(
     (d) => d.status_verifikasi === "VERIFIED_OFFICIAL" || d.status_verifikasi === "VERIFIED_UMPEG",
   ).length;
   const unverifiedCount = visibleVaultDocs.filter((d) => d.status_verifikasi === "UNVERIFIED").length;
   const rejectedCount = visibleVaultDocs.filter((d) => d.status_verifikasi === "REJECTED").length;
-  const missingCount = missingEntries.length;
 
-  const filteredEntries = allEntries.filter((entry) => {
-    const entryCat = entry.hasFile ? entry.doc.category_id : entry.slot.category_id;
-    const matchCategory = category === "all" || entryCat === category;
+  // Pilihan template sub-filter sesuai kategori aktif
+  const activeCategoryTemplates = useMemo(() => {
+    if (category === "all") return [];
+    return slotCatalog.filter((s) => s.category_id === category);
+  }, [category, slotCatalog]);
+
+  const selectedSubTemplate: VaultLegalSlotTemplate | null = useMemo(() => {
+    if (category === "all" || subFilter === "ALL") return null;
+    if (category === "yearly") {
+      return (
+        slotCatalog.find(
+          (s) => s.kode_doc === "SKP_TAHUNAN" && s.defaultYearOrTmt === subFilter,
+        ) ?? {
+          slotId: `slot-skp-${subFilter}`,
+          kode_doc: "SKP_TAHUNAN",
+          nama_doc: isPppk
+            ? `Evaluasi Kinerja PPPK (SKP) Tahun ${subFilter}`
+            : `SKP e-Kinerja Tahun ${subFilter}`,
+          category_id: "yearly",
+          category_label: getCategoryFullLabel("yearly"),
+          storage_behavior: "PERIODIC_YEARLY",
+          defaultYearOrTmt: subFilter,
+          dasarHukum: "PermenPAN-RB No. 6 Tahun 2022",
+          jalurTerkait: isPppk
+            ? `Evaluasi Kinerja Kontrak PPPK Tahun ${subFilter}`
+            : `Penilaian Kinerja Tahun ${subFilter}`,
+          placeholderNote: isPppk
+            ? `Unggah evaluasi SKP PPPK tahun ${subFilter} berformat PDF ber-TTE sebagai dasar KGB & perpanjangan kontrak.`
+            : `Unggah file SKP e-Kinerja tahun ${subFilter} berformat PDF asli ber-TTE.`,
+        }
+      );
+    }
+    return activeCategoryTemplates.find((s) => s.slotId === subFilter) ?? null;
+  }, [category, subFilter, activeCategoryTemplates, slotCatalog, isPppk]);
+
+  const filteredDocs = visibleVaultDocs.filter((doc) => {
+    const matchCategory = category === "all" || doc.category_id === category;
+
+    const matchSubFilter = (() => {
+      if (category === "all" || subFilter === "ALL") return true;
+      if (category === "yearly" && !subFilter.startsWith("slot-")) {
+        return doc.kode_doc === "SKP_TAHUNAN" && doc.tmt_or_year.includes(subFilter);
+      }
+      if (selectedSubTemplate) {
+        return matchVaultDocToSlot(doc, selectedSubTemplate);
+      }
+      return true;
+    })();
 
     const matchStatus =
       statusFilter === "all" ||
-      (statusFilter === "uploaded" && entry.hasFile) ||
-      (statusFilter === "missing" && !entry.hasFile) ||
-      (statusFilter === "core" &&
-        ((entry.hasFile && entry.legalSlot?.isCoreMandatory) ||
-          (!entry.hasFile && entry.slot.isCoreMandatory))) ||
-      (entry.hasFile &&
-        ((statusFilter === "verified" &&
-          (entry.doc.status_verifikasi === "VERIFIED_OFFICIAL" ||
-            entry.doc.status_verifikasi === "VERIFIED_UMPEG")) ||
-          (statusFilter === "unverified" && entry.doc.status_verifikasi === "UNVERIFIED") ||
-          (statusFilter === "rejected" && entry.doc.status_verifikasi === "REJECTED")));
+      (statusFilter === "verified" &&
+        (doc.status_verifikasi === "VERIFIED_OFFICIAL" ||
+          doc.status_verifikasi === "VERIFIED_UMPEG")) ||
+      (statusFilter === "unverified" && doc.status_verifikasi === "UNVERIFIED") ||
+      (statusFilter === "rejected" && doc.status_verifikasi === "REJECTED");
 
     const q = searchQuery.toLowerCase().trim();
+    const matchedSlot = slotCatalog.find((s) => matchVaultDocToSlot(doc, s));
     const matchQuery =
       !q ||
-      (entry.hasFile
-        ? entry.doc.standardized_filename.toLowerCase().includes(q) ||
-          entry.doc.nama_doc.toLowerCase().includes(q) ||
-          entry.doc.nomor_dokumen.toLowerCase().includes(q) ||
-          entry.doc.tmt_or_year.toLowerCase().includes(q) ||
-          (entry.legalSlot?.dasarHukum.toLowerCase().includes(q) ?? false)
-        : entry.slot.nama_doc.toLowerCase().includes(q) ||
-          entry.slot.category_label.toLowerCase().includes(q) ||
-          entry.slot.defaultYearOrTmt.toLowerCase().includes(q) ||
-          entry.slot.dasarHukum.toLowerCase().includes(q) ||
-          entry.slot.jalurTerkait.toLowerCase().includes(q));
+      doc.standardized_filename.toLowerCase().includes(q) ||
+      doc.nama_doc.toLowerCase().includes(q) ||
+      doc.nomor_dokumen.toLowerCase().includes(q) ||
+      doc.tmt_or_year.toLowerCase().includes(q) ||
+      (matchedSlot?.dasarHukum.toLowerCase().includes(q) ?? false);
 
-    return matchCategory && matchStatus && matchQuery;
+    return matchCategory && matchSubFilter && matchStatus && matchQuery;
   });
 
-  const selectedEntry =
-    (selectedEntryId
-      ? filteredEntries.find((e) => e.id === selectedEntryId) ??
-        allEntries.find((e) => e.id === selectedEntryId)
+  const selectedDoc =
+    (selectedDocId
+      ? filteredDocs.find((d) => d.id === selectedDocId) ??
+        visibleVaultDocs.find((d) => d.id === selectedDocId)
       : null) ?? null;
 
-  const selectedCustomTemplate = useMemo(
-    () => slotCatalog.find((s) => s.slotId === docTypeCode),
-    [slotCatalog, docTypeCode],
+  const selectedModalTemplate = useMemo(
+    () => slotCatalog.find((s) => s.slotId === formTemplateId) ?? null,
+    [slotCatalog, formTemplateId],
   );
 
   const selectedBehavior: VaultDocumentItem["storage_behavior"] = (() => {
     if (replaceTarget) return replaceTarget.storage_behavior;
-    if (uploadSlotTarget) return uploadSlotTarget.storage_behavior;
-    if (docTypeCode === "SK_KP_RANK") return "CHRONOLOGICAL";
-    if (selectedCustomTemplate) return selectedCustomTemplate.storage_behavior;
-    if (customCategory === "yearly") return "PERIODIC_YEARLY";
-    if (customCategory === "chrono" || customCategory === "jabatan" || customCategory === "pendidikan") {
-      return "CHRONOLOGICAL";
-    }
-    return "SINGLE";
+    if (formTemplateId === "SK_KP_RANK") return "CHRONOLOGICAL";
+    if (formTemplateId === "SKP_TAHUN_BEBAS") return "PERIODIC_YEARLY";
+    if (selectedModalTemplate) return selectedModalTemplate.storage_behavior;
+    if (formCategory === "yearly") return "PERIODIC_YEARLY";
+    if (formCategory === "single") return "SINGLE";
+    return "CHRONOLOGICAL";
   })();
 
-  function openEntryActionModal(entry: VaultDisplayEntry) {
-    setIsCustomAddMode(false);
-    if (entry.hasFile) {
-      setReplaceTarget(entry.doc);
-      setUploadSlotTarget(null);
-      setDocTypeCode(entry.doc.kode_doc);
-      setNomorDokumen(entry.doc.nomor_dokumen);
-      setTmtOrYear(entry.doc.tmt_or_year);
-    } else {
-      setReplaceTarget(null);
-      setUploadSlotTarget(entry.slot);
-      setDocTypeCode(entry.slot.kode_doc);
-      setNomorDokumen("");
-      setTmtOrYear(entry.slot.defaultYearOrTmt);
+  function applyCategoryDefaults(
+    nextCat: VaultDocumentItem["category_id"],
+    presetRank?: string,
+    presetYear?: string,
+    presetSlotId?: string,
+  ) {
+    setFormCategory(nextCat);
+    if (presetSlotId && presetSlotId.startsWith("slot-rank-")) {
+      setFormTemplateId("SK_KP_RANK");
+      const raw = presetSlotId.replace("slot-rank-", "");
+      const formatted = `${raw.slice(0, -1).toUpperCase()}/${raw.slice(-1).toLowerCase()}`;
+      setFormRankCode(formatted);
+      setTmtOrYear("TMT 01 Apr 2024");
+      return;
     }
+    if (presetSlotId) {
+      const found = slotCatalog.find((s) => s.slotId === presetSlotId);
+      setFormTemplateId(found?.slotId ?? "DOKUMEN_KUSTOM");
+      setTmtOrYear(found?.defaultYearOrTmt ?? "2026");
+      return;
+    }
+    if (nextCat === "chrono" && user.status_kepegawaian === "PNS") {
+      setFormTemplateId("SK_KP_RANK");
+      setFormRankCode(presetRank ?? user.current_rank?.kode_golongan ?? "III/b");
+      setTmtOrYear("TMT 01 Apr 2024");
+    } else if (nextCat === "yearly") {
+      setFormTemplateId("SKP_TAHUN_BEBAS");
+      const yr = presetYear ?? "2026";
+      setFormSkpYear(yr);
+      setTmtOrYear(yr);
+    } else {
+      const first = slotCatalog.find((s) => s.category_id === nextCat && !s.isRankStep);
+      setFormTemplateId(first?.slotId ?? "DOKUMEN_KUSTOM");
+      setTmtOrYear(first?.defaultYearOrTmt ?? "2026");
+    }
+  }
+
+  function openAddModal(opts?: {
+    cat?: VaultDocumentItem["category_id"];
+    presetRank?: string;
+    presetYear?: string;
+    presetSlotId?: string;
+  }) {
+    setReplaceTarget(null);
+    const activeCat = opts?.cat ?? (category !== "all" ? category : "chrono");
+    applyCategoryDefaults(activeCat, opts?.presetRank, opts?.presetYear, opts?.presetSlotId);
+    setFormCustomTitle("");
+    setNomorDokumen("");
     setSimulatedSizeMb(1.4);
     setSelectedFileName("");
     uploadDialogRef.current?.showModal();
   }
 
-  function openCustomUploadModal(defaultCat?: VaultDocumentItem["category_id"]) {
-    setReplaceTarget(null);
-    setUploadSlotTarget(null);
-    setIsCustomAddMode(true);
-    const activeCat = defaultCat ?? (category !== "all" ? category : "chrono");
-    setCustomCategory(activeCat);
-    if (activeCat === "chrono" && user.status_kepegawaian === "PNS") {
-      setDocTypeCode("SK_KP_RANK");
-      setCustomRankCode(user.current_rank?.kode_golongan ?? "I/a");
-      setTmtOrYear("TMT 01 Apr 2024");
-    } else if (activeCat === "yearly") {
-      setDocTypeCode("SKP_TAHUN_BEBAS");
-      setTmtOrYear("2026");
-    } else {
-      const firstMatch = slotCatalog.find((s) => s.category_id === activeCat);
-      setDocTypeCode(firstMatch?.slotId ?? "DOKUMEN_KUSTOM");
-      setTmtOrYear(firstMatch?.defaultYearOrTmt ?? "2026");
-    }
-    setCustomDocTitle("");
-    setNomorDokumen("");
+  function openReplaceModal(doc: VaultDocumentItem) {
+    setReplaceTarget(doc);
+    setNomorDokumen(doc.nomor_dokumen);
+    setTmtOrYear(doc.tmt_or_year);
     setSimulatedSizeMb(1.4);
     setSelectedFileName("");
     uploadDialogRef.current?.showModal();
+  }
+
+  function openEditMetaModal(doc: VaultDocumentItem) {
+    setEditTarget(doc);
+    setFormCategory(doc.category_id);
+    setFormCustomTitle(doc.nama_doc);
+    setNomorDokumen(doc.nomor_dokumen);
+    setTmtOrYear(doc.tmt_or_year);
+    if (doc.kode_doc.startsWith("SK_KP_") && doc.kode_doc !== "SK_KP_TERAKHIR") {
+      const raw = doc.kode_doc.replace("SK_KP_", "");
+      setFormRankCode(`${raw.slice(0, -1).toUpperCase()}/${raw.slice(-1).toLowerCase()}`);
+    } else if (doc.kode_doc === "SK_KP_TERAKHIR") {
+      const match = doc.nama_doc.match(/\(([IV]+)\/([a-e])\)/i);
+      if (match) {
+        setFormRankCode(`${match[1].toUpperCase()}/${match[2].toLowerCase()}`);
+      }
+    }
+    editDialogRef.current?.showModal();
+  }
+
+  function openDeleteConfirmModal(doc: VaultDocumentItem) {
+    setDeleteTarget(doc);
+    deleteDialogRef.current?.showModal();
   }
 
   function handleSaveUpload(e: React.FormEvent) {
@@ -289,40 +313,85 @@ export default function VaultPage() {
       return;
     }
 
-    let finalCode = uploadSlotTarget?.kode_doc ?? "DOKUMEN_ASN";
-    let finalName = uploadSlotTarget?.nama_doc ?? "Dokumen Kepegawaian";
-    let finalCategoryId: VaultDocumentItem["category_id"] =
-      uploadSlotTarget?.category_id ?? customCategory;
-    let finalCategoryLabel =
-      uploadSlotTarget?.category_label ?? CATEGORY_LABELS[customCategory];
+    let finalCode = "DOKUMEN_ASN";
+    let finalName = "Dokumen Kepegawaian";
+    let finalCategoryId: VaultDocumentItem["category_id"] = formCategory;
+    let finalCategoryLabel = getCategoryFullLabel(formCategory);
 
-    if (isCustomAddMode) {
-      if (docTypeCode === "SK_KP_RANK") {
-        const rankObj = MASTER_RANKS.find((r) => r.kode_golongan === customRankCode);
-        const cleanGol = customRankCode.replace("/", "").toUpperCase();
-        finalCode = `SK_KP_${cleanGol}`;
-        finalName = `SK Kenaikan Pangkat Gol. ${customRankCode}${rankObj ? ` (${rankObj.nama_pangkat})` : ""}`;
-        finalCategoryId = "chrono";
-        finalCategoryLabel = "Kepangkatan & Gaji";
-      } else if (docTypeCode === "SKP_TAHUN_BEBAS") {
-        finalCode = "SKP_TAHUNAN";
-        finalName = `SKP e-Kinerja Tahun ${tmtOrYear.replace(/^Tahun\s+/i, "")}`;
-        finalCategoryId = "yearly";
-        finalCategoryLabel = "Kinerja SKP";
-      } else if (docTypeCode === "DOKUMEN_KUSTOM") {
-        finalCode = `KUSTOM_${customCategory.toUpperCase()}`;
-        finalName = customDocTitle.trim() || `Dokumen ${CATEGORY_LABELS[customCategory]}`;
-        finalCategoryId = customCategory;
-        finalCategoryLabel = CATEGORY_LABELS[customCategory];
-      } else if (selectedCustomTemplate) {
-        finalCode = selectedCustomTemplate.kode_doc;
-        finalName = selectedCustomTemplate.nama_doc;
-        finalCategoryId = selectedCustomTemplate.category_id;
-        finalCategoryLabel = selectedCustomTemplate.category_label;
-      }
+    if (formTemplateId === "SK_KP_RANK") {
+      const rankObj = MASTER_RANKS.find((r) => r.kode_golongan === formRankCode);
+      const cleanGol = formRankCode.replace("/", "").toUpperCase();
+      finalCode = `SK_KP_${cleanGol}`;
+      finalName = `SK Kenaikan Pangkat Gol. ${formRankCode}${rankObj ? ` (${rankObj.nama_pangkat})` : ""}`;
+      finalCategoryId = "chrono";
+      finalCategoryLabel = getCategoryFullLabel("chrono");
+    } else if (formTemplateId === "SKP_TAHUN_BEBAS") {
+      const yr = tmtOrYear.replace(/[^0-9]/g, "").slice(-4) || formSkpYear;
+      finalCode = "SKP_TAHUNAN";
+      finalName = isPppk
+        ? `Evaluasi Kinerja PPPK (SKP) Tahun ${yr}`
+        : `SKP e-Kinerja Tahun ${yr}`;
+      finalCategoryId = "yearly";
+      finalCategoryLabel = getCategoryFullLabel("yearly");
+    } else if (formTemplateId === "DOKUMEN_KUSTOM") {
+      finalCode = `KUSTOM_${formCategory.toUpperCase()}`;
+      finalName = formCustomTitle.trim() || `Dokumen ${getCategoryFullLabel(formCategory)}`;
+      finalCategoryId = formCategory;
+      finalCategoryLabel = getCategoryFullLabel(formCategory);
+    } else if (selectedModalTemplate) {
+      finalCode = selectedModalTemplate.kode_doc;
+      finalName = selectedModalTemplate.nama_doc;
+      finalCategoryId = selectedModalTemplate.category_id;
+      finalCategoryLabel = selectedModalTemplate.category_label;
     }
 
-    const newFilename = selectedFileName || `${finalCode}_${user.nip}.pdf`;
+    const normalizedTmtOrYear =
+      selectedBehavior === "PERIODIC_YEARLY" && !tmtOrYear.startsWith("Tahun")
+        ? `Tahun ${tmtOrYear}`
+        : tmtOrYear;
+
+    const cleanYearTag = normalizedTmtOrYear.replace(/[^0-9]/g, "").slice(-4);
+    const defaultFilename =
+      finalCode === "SKP_TAHUNAN" && cleanYearTag
+        ? `SKP_${cleanYearTag}_${user.nip}.pdf`
+        : `${finalCode}_${user.nip}.pdf`;
+    const newFilename = selectedFileName || defaultFilename;
+
+    // Anti-duplikasi untuk golongan pangkat sama, SKP tahun sama, atau dokumen SINGLE
+    const existingDoc = visibleVaultDocs.find((d) => {
+      if (finalCode.startsWith("SK_KP_")) {
+        if (d.kode_doc === finalCode) return true;
+        const golLabel = finalCode.replace("SK_KP_", "");
+        const formattedGol = `${golLabel.slice(0, -1)}/${golLabel.slice(-1)}`.toLowerCase();
+        return d.kode_doc === "SK_KP_TERAKHIR" && d.nama_doc.toLowerCase().includes(formattedGol);
+      }
+      if (finalCode === "SKP_TAHUNAN" && cleanYearTag) {
+        return d.kode_doc === "SKP_TAHUNAN" && d.tmt_or_year.includes(cleanYearTag);
+      }
+      if (selectedBehavior === "SINGLE") {
+        return d.kode_doc === finalCode;
+      }
+      return false;
+    });
+
+    if (existingDoc) {
+      replaceVaultDoc(
+        existingDoc.id,
+        newFilename,
+        sizeText,
+        nomorDokumen.trim() || existingDoc.nomor_dokumen,
+        normalizedTmtOrYear,
+      );
+      pushToast(
+        `Versi v${existingDoc.version + 1} diperbarui`,
+        `${existingDoc.nama_doc} sudah ada dan diperbarui ke versi terbaru.`,
+      );
+      if (selectedDocId) {
+        runSmoothTransition(() => setSelectedDocId(existingDoc.id), detailPaneRef);
+      }
+      uploadDialogRef.current?.close();
+      return;
+    }
 
     const newDoc: VaultDocumentItem = {
       id: `doc-${Date.now()}`,
@@ -337,10 +406,7 @@ export default function VaultPage() {
       storage_behavior: selectedBehavior,
       standardized_filename: newFilename,
       nomor_dokumen: nomorDokumen.trim() || `DOC/${Date.now().toString().slice(-4)}`,
-      tmt_or_year:
-        selectedBehavior === "PERIODIC_YEARLY" && !tmtOrYear.startsWith("Tahun")
-          ? `Tahun ${tmtOrYear}`
-          : tmtOrYear,
+      tmt_or_year: normalizedTmtOrYear,
       size_label: sizeText,
       version: 1,
       status_verifikasi: "UNVERIFIED",
@@ -349,56 +415,73 @@ export default function VaultPage() {
       archived_versions: [],
     };
     addVaultDoc(newDoc);
-    pushToast("Dokumen diunggah ke Brankas", newDoc.nama_doc);
-    if (selectedEntryId) {
-      runSmoothTransition(() => setSelectedEntryId(newDoc.id), detailPaneRef);
-    }
+    pushToast("Dokumen ditambahkan ke Brankas", newDoc.nama_doc);
     uploadDialogRef.current?.close();
   }
 
-  function getSingleActionButtonMeta(entry: VaultDisplayEntry) {
-    if (!entry.hasFile) {
-      return {
-        label: "Unggah Dokumen",
-        toneClass: "bg-[#1e1b29] text-white hover:bg-[#312d42]",
-      };
-    }
-    if (entry.doc.status_verifikasi === "REJECTED") {
-      return {
-        label: "Unggah Perbaikan",
-        toneClass: "bg-[#93000a] text-white hover:bg-[#720007]",
-      };
-    }
-    return {
-      label: `Perbarui File (v${entry.doc.version + 1})`,
-      toneClass: "bg-[#1e1b29] text-white hover:bg-[#312d42]",
-    };
+  function handleSaveEditMeta(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editTarget) return;
+    const isRankDoc = !isPppk && editTarget.kode_doc.startsWith("SK_KP_") && formCategory === "chrono";
+    const cleanGol = formRankCode.replace("/", "").toUpperCase();
+    const rankObj = MASTER_RANKS.find((r) => r.kode_golongan === formRankCode);
+
+    editVaultDocMeta(editTarget.id, {
+      category_id: formCategory,
+      category_label: getCategoryFullLabel(formCategory),
+      kode_doc: isRankDoc ? `SK_KP_${cleanGol}` : editTarget.kode_doc,
+      nama_doc: formCustomTitle.trim() || (isRankDoc && rankObj ? `SK Kenaikan Pangkat Gol. ${formRankCode} (${rankObj.nama_pangkat})` : editTarget.nama_doc),
+      standardized_filename: isRankDoc ? `SK_KP_${cleanGol}_${user.nip}.pdf` : editTarget.standardized_filename,
+      nomor_dokumen: nomorDokumen.trim() || editTarget.nomor_dokumen,
+      tmt_or_year: tmtOrYear.trim() || editTarget.tmt_or_year,
+    });
+    pushToast("Informasi dokumen diperbarui", formCustomTitle.trim() || editTarget.nama_doc);
+    editDialogRef.current?.close();
   }
 
-  function handleSelectRankStep(rankCode: string) {
-    const slotId = `slot-rank-${rankCode.replace("/", "").toLowerCase()}`;
-    const existingDoc = uploadedEntries.find(
-      (e) => e.hasFile && e.legalSlot?.rankCode === rankCode,
-    );
-    const targetId = existingDoc ? existingDoc.id : slotId;
-    runSmoothTransition(() => setSelectedEntryId(targetId), detailPaneRef);
+  function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    const deletedTitle = deleteTarget.nama_doc;
+    if (selectedDocId === deleteTarget.id) {
+      setSelectedDocId(null);
+    }
+    deleteVaultDoc(deleteTarget.id);
+    deleteDialogRef.current?.close();
+    setDeleteTarget(null);
+    pushToast("Dokumen dihapus dari Brankas", deletedTitle);
   }
+
+  const singleActionLabel = (doc: VaultDocumentItem) =>
+    doc.status_verifikasi === "REJECTED"
+      ? {
+          label: "Unggah Perbaikan",
+          toneClass: "bg-[#93000a] text-white hover:bg-[#720007]",
+        }
+      : {
+          label: `Perbarui File (v${doc.version + 1})`,
+          toneClass: "bg-[#1e1b29] text-white hover:bg-[#312d42]",
+        };
 
   return (
     <AppShell user={user}>
       <PageHeaderBar
-        title="Brankas Dokumen"
+        title={isPppk ? "Brankas Dokumen PPPK" : "Brankas Dokumen"}
         titleBadge={
           <span className="px-3 py-1 rounded-full bg-[#ebe1fc] text-[#1e192c] text-xs font-extrabold">
-            {corePercent}% Pokok · {visibleVaultDocs.length} File
+            {visibleVaultDocs.length} Dokumen
           </span>
         }
-        subtitle={`${verifiedCount} terverifikasi · ${missingCount} tempat unggah resmi siap diisi (termasuk jenjang pangkat I/a s.d. IV/e).`}
+        subtitle={
+          isPppk
+            ? "Kelola kontrak kerja, perpanjangan PK, KGB, izin profesi, ijazah, dan evaluasi kinerja PPPK sesuai kategori."
+            : "Pilih kategori untuk menyaring berkas (misal Golongan I/a–IV/e), lalu tambah, ubah, perbarui, atau hapus dokumen sesuai kebutuhan."
+        }
         tabListLabel="Kategori Dokumen Brankas"
         activeTab={category}
         onTabChange={(nextCat) => {
           runSmoothTransition(() => {
             setCategory(nextCat as CategoryFilter);
+            setSubFilter("ALL");
           });
         }}
         tabs={categoryTiles.map((c) => ({
@@ -408,13 +491,13 @@ export default function VaultPage() {
         }))}
       />
 
-      {!selectedEntry ? (
+      {!selectedDoc ? (
         <section className="bg-[#f6f6f9] fluid-pad flex-1 cq-panel">
           <div
             style={{ viewTransitionName: "vault-master-panel" }}
             className="wide-frame space-y-5 wide-pane-reveal"
           >
-            {/* Strip Ringkas Pastel — Klik untuk filter cepat */}
+            {/* Strip Ringkas Pastel */}
             <div className="auto-grid-kpi text-center">
               <button
                 type="button"
@@ -448,15 +531,156 @@ export default function VaultPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setStatusFilter(statusFilter === "missing" ? "all" : "missing")}
+                onClick={() => setStatusFilter("all")}
                 className={`bg-[#fdebd2] rounded-2xl p-3.5 text-center transition hover:shadow-sm ${
-                  statusFilter === "missing" ? "ring-2 ring-[#5d4b32]" : ""
+                  statusFilter === "all" ? "ring-2 ring-[#5d4b32]" : ""
                 }`}
               >
-                <div className="text-lg font-extrabold text-[#5d4b32]">{missingCount}</div>
-                <div className="text-xs font-semibold text-[#5d4b32]">Slot Siap Unggah</div>
+                <div className="text-lg font-extrabold text-[#5d4b32]">{visibleVaultDocs.length}</div>
+                <div className="text-xs font-semibold text-[#5d4b32]">Total Tersimpan</div>
               </button>
             </div>
+
+            {/* Bar Pencarian + Status + Tambah Dokumen */}
+            <search>
+              <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
+                <div className="relative flex-1">
+                  <label htmlFor="vault-search-input" className="sr-only">
+                    Cari dokumen brankas
+                  </label>
+                  <Search
+                    className="w-4 h-4 text-[#575468] absolute left-4 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="vault-search-input"
+                    name="vault_search"
+                    type="search"
+                    placeholder="Cari nama dokumen, nomor SK, golongan, atau tahun..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-11 pr-4 py-2.5 rounded-full bg-white border border-[#e5e4ec] text-sm text-[#1e1b29]"
+                  />
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <div className="relative sm:w-52">
+                    <label htmlFor="vault-status-filter" className="sr-only">
+                      Filter status verifikasi
+                    </label>
+                    <select
+                      id="vault-status-filter"
+                      name="vault_status"
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                      className="w-full appearance-none pl-4 pr-9 py-2.5 rounded-full bg-white border border-[#e5e4ec] text-xs sm:text-sm font-bold text-[#1e1b29]"
+                    >
+                      <option value="all">Semua Status ({visibleVaultDocs.length})</option>
+                      <option value="verified">Terverifikasi ({verifiedCount})</option>
+                      <option value="unverified">Menunggu Cek ({unverifiedCount})</option>
+                      <option value="rejected">Perlu Revisi ({rejectedCount})</option>
+                    </select>
+                    <ChevronDown
+                      className="w-4 h-4 text-[#575468] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                      aria-hidden="true"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openAddModal()}
+                    className="px-5 py-2.5 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 shrink-0 transition"
+                  >
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    <span>Tambah Dokumen</span>
+                  </button>
+                </div>
+              </div>
+            </search>
+
+            {/* Sub-Pemilih Kontekstual Berbasis Kategori */}
+            {category !== "all" && activeCategoryConfig && (
+              <div className="bg-white rounded-[22px] border border-[#ecebf2] px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="text-xs sm:text-sm font-extrabold text-[#1e1b29]">
+                    {activeCategoryConfig.subPickerTitle}
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-[#575468]">
+                    Menampilkan dokumen yang relevan tanpa menumpuk kartu kosong.
+                  </p>
+                </div>
+
+                <div className="relative sm:w-80 shrink-0">
+                  <label htmlFor="vault-category-subpicker" className="sr-only">
+                    Pilih kebutuhan dalam kategori ini
+                  </label>
+                  <select
+                    id="vault-category-subpicker"
+                    value={subFilter}
+                    onChange={(e) => setSubFilter(e.target.value)}
+                    className="w-full appearance-none pl-4 pr-9 py-2.5 rounded-full bg-[#f6f6f9] border border-[#e5e4ec] text-xs font-bold text-[#1e1b29]"
+                  >
+                    <option value="ALL">
+                      Tampilkan Semua Tersimpan ({visibleVaultDocs.filter((d) => d.category_id === category).length})
+                    </option>
+
+                    {category === "yearly" ? (
+                      SKP_YEAR_OPTIONS.map((yr) => {
+                        const hasYear = visibleVaultDocs.some(
+                          (d) => d.kode_doc === "SKP_TAHUNAN" && d.tmt_or_year.includes(yr),
+                        );
+                        return (
+                          <option key={yr} value={yr}>
+                            {isPppk ? `Evaluasi SKP PPPK ${yr}` : `SKP Tahun ${yr}`}{" "}
+                            {hasYear ? "· (Tersedia)" : "· (Belum ada)"}
+                          </option>
+                        );
+                      })
+                    ) : category === "chrono" && !isPppk ? (
+                      <>
+                        <optgroup label="SK Kenaikan Pangkat (Gol. I/a s.d. IV/e)">
+                          {activeCategoryTemplates
+                            .filter((t) => t.isRankStep)
+                            .map((t) => {
+                              const hasDoc = visibleVaultDocs.some((d) => matchVaultDocToSlot(d, t));
+                              return (
+                                <option key={t.slotId} value={t.slotId}>
+                                  Gol. {t.rankCode} — {t.jalurTerkait} ({hasDoc ? "Ada" : "Belum ada"})
+                                </option>
+                              );
+                            })}
+                        </optgroup>
+                        <optgroup label="Kepangkatan & Gaji Lainnya">
+                          {activeCategoryTemplates
+                            .filter((t) => !t.isRankStep)
+                            .map((t) => {
+                              const hasDoc = visibleVaultDocs.some((d) => matchVaultDocToSlot(d, t));
+                              return (
+                                <option key={t.slotId} value={t.slotId}>
+                                  {t.nama_doc} ({hasDoc ? "Ada" : "Belum ada"})
+                                </option>
+                              );
+                            })}
+                        </optgroup>
+                      </>
+                    ) : (
+                      activeCategoryTemplates.map((t) => {
+                        const hasDoc = visibleVaultDocs.some((d) => matchVaultDocToSlot(d, t));
+                        return (
+                          <option key={t.slotId} value={t.slotId}>
+                            {t.nama_doc} ({hasDoc ? "Ada" : "Belum ada"})
+                          </option>
+                        );
+                      })
+                    )}
+                  </select>
+                  <ChevronDown
+                    className="w-4 h-4 text-[#575468] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Banner Ringkas Acuan Dasar Hukum (Expandable) */}
             <div className="bg-white rounded-[22px] border border-[#ecebf2] overflow-hidden">
@@ -464,23 +688,20 @@ export default function VaultPage() {
                 type="button"
                 onClick={() => setShowLegalBasis((prev) => !prev)}
                 aria-expanded={showLegalBasis}
-                className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-left hover:bg-[#faf9fc] transition"
+                className="w-full px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-left hover:bg-[#faf9fc] transition"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-9 h-9 rounded-xl bg-[#ebe1fc] text-[#1e192c] flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-xl bg-[#ebe1fc] text-[#1e192c] flex items-center justify-center shrink-0">
                     <Scale className="w-4 h-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-xs sm:text-sm font-extrabold text-[#1e1b29]">
-                      Standar Tempat Unggah Resmi Berdasarkan {VAULT_LEGAL_BASIS.length} Regulasi ASN
+                    <div className="text-xs font-extrabold text-[#1e1b29]">
+                      Referensi Standar Dokumen {isPppk ? "PPPK" : "PNS"} ({legalBasisList.length} Regulasi)
                     </div>
-                    <p className="text-[11px] sm:text-xs text-[#575468] truncate">
-                      UU 20/2023 · PP 11/2017 jo. 17/2020 · PerBKN 4/2023, 2 &amp; 4/2025 · PermenPAN-RB 1/2023 &amp; 6/2022
-                    </p>
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f6f6f9] text-xs font-bold text-[#1e1b29] shrink-0">
-                  <span>{showLegalBasis ? "Tutup Dasar Hukum" : "Lihat Dasar Hukum"}</span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f6f6f9] text-xs font-bold text-[#1e1b29] shrink-0">
+                  <span>{showLegalBasis ? "Tutup" : "Lihat Dasar Hukum"}</span>
                   {showLegalBasis ? (
                     <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
                   ) : (
@@ -491,7 +712,7 @@ export default function VaultPage() {
 
               {showLegalBasis && (
                 <div className="px-5 pb-5 pt-2 border-t border-[#ecebf2] grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 bg-[#fcfbfe]">
-                  {VAULT_LEGAL_BASIS.map((item) => (
+                  {legalBasisList.map((item) => (
                     <div
                       key={item.id}
                       className="rounded-2xl bg-white border border-[#ecebf2] p-3.5 space-y-1"
@@ -505,266 +726,103 @@ export default function VaultPage() {
               )}
             </div>
 
-            {/* Tangga Kepangkatan Lengkap I/a s.d. IV/e — Selalu terbuka di tab Pangkat & Gaji, dan ringkas dapat dibuka di Semua Arsip */}
-            {user.status_kepegawaian !== "PPPK" && category === "all" && !showRankBoardOnAll && (
-              <div className="bg-white rounded-[22px] border border-[#ecebf2] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs sm:text-sm font-extrabold text-[#1e1b29]">
-                    Tangga Pangkat PNS Lengkap (Golongan I/a s.d. IV/e)
-                  </div>
-                  <p className="text-[11px] sm:text-xs text-[#575468]">
-                    {rankUploadedCount} dari {MASTER_RANKS.length} jenjang SK KP tersimpan · Klik untuk memilih golongan terendah hingga tertinggi.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowRankBoardOnAll(true)}
-                  className="px-3.5 py-1.5 rounded-full bg-[#d7eff5] hover:bg-[#c8e8f0] text-xs font-bold text-[#1e1b29] inline-flex items-center gap-1.5 shrink-0 transition"
-                >
-                  <span>Buka Tangga I/a – IV/e</span>
-                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            )}
-
-            {user.status_kepegawaian !== "PPPK" && (category === "chrono" || (category === "all" && showRankBoardOnAll)) && (
-              <div className="bg-white rounded-[22px] p-5 border border-[#ecebf2] space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-sm sm:text-base font-extrabold text-[#1e1b29]">
-                      Tangga Pangkat PNS Lengkap (Golongan I/a s.d. IV/e)
-                    </h2>
-                    <p className="text-xs text-[#575468]">
-                      Klik golongan mana saja untuk mengunggah atau memperbarui SK Kenaikan Pangkat ({rankUploadedCount} dari {MASTER_RANKS.length} jenjang terisi).
+            {/* Area Kartu Dokumen (Hanya Dokumen Relevan) */}
+            {filteredDocs.length === 0 ? (
+              <div className="bg-white rounded-[22px] p-8 sm:p-10 text-center space-y-3 border-2 border-dashed border-[#dfd6c5]">
+                {selectedSubTemplate ? (
+                  <>
+                    <div className="inline-flex px-3 py-1 rounded-full bg-[#fdebd2] text-[#5d4b32] text-xs font-bold">
+                      {selectedSubTemplate.category_label}
+                    </div>
+                    <p className="text-base font-extrabold text-[#1e1b29]">
+                      {selectedSubTemplate.nama_doc} Belum Tersedia
                     </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-3 py-1 rounded-full bg-[#d7eff5] text-[#1e1b29] text-xs font-bold">
-                      Golongan Aktif: {user.current_rank?.kode_golongan ?? "-"}
-                    </span>
-                    {category === "all" && (
+                    <p className="text-xs sm:text-sm text-[#575468] max-w-lg mx-auto leading-relaxed">
+                      {selectedSubTemplate.placeholderNote} ({selectedSubTemplate.dasarHukum})
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                       <button
                         type="button"
-                        onClick={() => setShowRankBoardOnAll(false)}
-                        className="px-3 py-1 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs font-bold text-[#1e1b29] inline-flex items-center gap-1"
+                        onClick={() =>
+                          openAddModal({
+                            cat: selectedSubTemplate.category_id,
+                            presetSlotId: selectedSubTemplate.slotId,
+                            presetYear:
+                              selectedSubTemplate.storage_behavior === "PERIODIC_YEARLY"
+                                ? selectedSubTemplate.defaultYearOrTmt
+                                : undefined,
+                          })
+                        }
+                        className="px-5 py-2.5 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2"
                       >
-                        <span>Sembunyikan</span>
-                        <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                        <UploadCloud className="w-4 h-4" aria-hidden="true" />
+                        <span>Tambahkan Dokumen Ini</span>
                       </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {RANK_GROUPS.map((grp) => {
-                    const ranks = MASTER_RANKS.filter((r) => r.kode_golongan.startsWith(grp.prefix));
-                    return (
-                      <div
-                        key={grp.prefix}
-                        className="rounded-2xl bg-[#f6f6f9] p-3.5 space-y-2.5 border border-[#ecebf2]"
+                      <button
+                        type="button"
+                        onClick={() => setSubFilter("ALL")}
+                        className="px-4 py-2.5 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs font-bold text-[#1e1b29]"
                       >
-                        <div className="text-xs font-extrabold text-[#1e1b29]">{grp.groupLabel}</div>
-                        <div className="flex flex-wrap gap-2">
-                          {ranks.map((rank) => {
-                            const matchedDoc = uploadedEntries.find(
-                              (e) => e.hasFile && e.legalSlot?.rankCode === rank.kode_golongan,
-                            );
-                            const isCurrentRank = user.current_rank?.kode_golongan === rank.kode_golongan;
-                            const uploadedVersion =
-                              matchedDoc && matchedDoc.hasFile ? matchedDoc.doc.version : null;
-
-                            return (
-                              <button
-                                key={rank.id}
-                                type="button"
-                                onClick={() => handleSelectRankStep(rank.kode_golongan)}
-                                className={`flex-1 min-w-[110px] rounded-xl px-3 py-2 text-left transition border ${
-                                  uploadedVersion
-                                    ? "bg-[#d7eff5] border-[#9fd4e0] text-[#1e1b29] hover:bg-[#c8e8f0]"
-                                    : isCurrentRank
-                                      ? "bg-[#ebe1fc] border-[#c4b1eb] text-[#1e1b29] hover:bg-[#e1d4f9]"
-                                      : "bg-white border-dashed border-[#cfcadb] text-[#1e1b29] hover:border-[#1e1b29]"
-                                }`}
-                              >
-                                <div className="flex items-center justify-between gap-1">
-                                  <span className="text-xs font-extrabold">{rank.kode_golongan}</span>
-                                  {uploadedVersion ? (
-                                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#194a54]">
-                                      <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                                      v{uploadedVersion}
-                                    </span>
-                                  ) : (
-                                    <span className="text-[10px] font-semibold text-[#575468]">
-                                      {isCurrentRank ? "Aktif" : "Unggah"}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-[11px] text-[#4b4858] truncate mt-0.5">
-                                  {rank.nama_pangkat}
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <search>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <div className="relative flex-1">
-                  <label htmlFor="vault-search-input" className="sr-only">
-                    Cari dokumen brankas
-                  </label>
-                  <Search
-                    className="w-4 h-4 text-[#575468] absolute left-4 top-1/2 -translate-y-1/2"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="vault-search-input"
-                    name="vault_search"
-                    type="search"
-                    placeholder="Cari nama dokumen, golongan (I/a - IV/e), dasar hukum, atau tahun..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-11 pr-4 py-2.5 rounded-full bg-white border border-[#e5e4ec] text-sm text-[#1e1b29]"
-                  />
-                </div>
-
-                <div className="relative sm:w-64">
-                  <label htmlFor="vault-status-filter" className="sr-only">
-                    Filter status kelengkapan
-                  </label>
-                  <select
-                    id="vault-status-filter"
-                    name="vault_status"
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className="w-full appearance-none pl-4 pr-9 py-2.5 rounded-full bg-white border border-[#e5e4ec] text-xs sm:text-sm font-bold text-[#1e1b29]"
-                  >
-                    <option value="all">Semua Arsip &amp; Slot ({allEntries.length})</option>
-                    <option value="uploaded">Sudah Diunggah ({uploadedEntries.length})</option>
-                    <option value="core">Dokumen Pokok Wajib ({coreSlots.length})</option>
-                    <option value="missing">Belum Diunggah ({missingEntries.length})</option>
-                    <option value="verified">Terverifikasi ({verifiedCount})</option>
-                    <option value="unverified">Menunggu Verifikasi ({unverifiedCount})</option>
-                    <option value="rejected">Perlu Perbaikan ({rejectedCount})</option>
-                  </select>
-                  <ChevronDown
-                    className="w-4 h-4 text-[#575468] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
-                    aria-hidden="true"
-                  />
-                </div>
-              </div>
-            </search>
-
-            {filteredEntries.length === 0 ? (
-              <div className="bg-white rounded-[22px] p-10 text-center space-y-3 border border-[#ecebf2]">
-                <p className="text-base font-bold text-[#1e1b29]">Tidak ada dokumen ditemukan</p>
-                <p className="text-xs sm:text-sm text-[#575468]">
-                  Ubah kata kunci pencarian atau tambah dokumen baru secara dinamis.
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                  {(searchQuery || statusFilter !== "all") && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery("");
-                        setStatusFilter("all");
-                      }}
-                      className="px-4 py-2 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs font-bold text-[#1e1b29]"
-                    >
-                      Reset Filter
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => openCustomUploadModal()}
-                    className="px-4 py-2 rounded-full bg-[#1e1b29] text-white text-xs font-bold inline-flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Tambah Dokumen / Golongan Lain</span>
-                  </button>
-                </div>
+                        Lihat Semua di Kategori Ini
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-base font-extrabold text-[#1e1b29]">
+                      Belum ada dokumen yang cocok
+                    </p>
+                    <p className="text-xs sm:text-sm text-[#575468]">
+                      Ubah pencarian/filter, atau tambahkan dokumen baru ke kategori ini.
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                      {(searchQuery || statusFilter !== "all" || subFilter !== "ALL") && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchQuery("");
+                            setStatusFilter("all");
+                            setSubFilter("ALL");
+                          }}
+                          className="px-4 py-2 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs font-bold text-[#1e1b29]"
+                        >
+                          Reset Filter
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openAddModal()}
+                        className="px-5 py-2.5 rounded-full bg-[#1e1b29] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Tambah Dokumen</span>
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             ) : (
               <div className="auto-grid-cards">
-                {filteredEntries.map((entry) => {
-                  const actionMeta = getSingleActionButtonMeta(entry);
-
-                  if (!entry.hasFile) {
-                    return (
-                      <article
-                        key={entry.id}
-                        className="bg-white/90 rounded-[22px] p-5 flex flex-col justify-between gap-4 border-2 border-dashed border-[#dfd6c5] transition hover:border-[#1e1b29]"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => runSmoothTransition(() => setSelectedEntryId(entry.id), detailPaneRef)}
-                          className="text-left space-y-2 w-full group"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="w-9 h-9 rounded-xl bg-[#fdebd2] text-[#5d4b32] flex items-center justify-center shrink-0">
-                              <FolderOpen className="w-4 h-4" aria-hidden="true" />
-                            </span>
-                            <div className="flex flex-wrap items-center justify-end gap-1.5">
-                              {entry.slot.isCoreMandatory && (
-                                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#ebe1fc] text-[#1e192c]">
-                                  Pokok
-                                </span>
-                              )}
-                              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#fdebd2] text-[#5d4b32] shrink-0">
-                                Belum Diunggah
-                              </span>
-                            </div>
-                          </div>
-
-                          <h2 className="text-base font-extrabold text-[#1e1b29] leading-snug group-hover:underline underline-offset-4">
-                            {entry.slot.nama_doc}
-                          </h2>
-                          <p className="text-xs font-semibold text-[#4b4858]">
-                            {entry.slot.category_label} · {entry.slot.jalurTerkait}
-                          </p>
-                          <p className="text-[11px] text-[#575468] leading-relaxed">
-                            {entry.slot.placeholderNote}
-                          </p>
-                          <p className="text-[11px] font-semibold text-[#4a4359]">
-                            Dasar: {entry.slot.dasarHukum}
-                          </p>
-                        </button>
-
-                        <div className="w-full pt-3 border-t border-[#f3f3f6]">
-                          <button
-                            type="button"
-                            onClick={() => openEntryActionModal(entry)}
-                            className={`w-full py-2.5 px-4 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${actionMeta.toneClass}`}
-                          >
-                            <UploadCloud className="w-4 h-4" aria-hidden="true" />
-                            <span>{actionMeta.label}</span>
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  }
-
-                  const doc = entry.doc;
+                {filteredDocs.map((doc) => {
+                  const actionMeta = singleActionLabel(doc);
                   const isVerified =
-                    doc.status_verifikasi === "VERIFIED_OFFICIAL" || doc.status_verifikasi === "VERIFIED_UMPEG";
+                    doc.status_verifikasi === "VERIFIED_OFFICIAL" ||
+                    doc.status_verifikasi === "VERIFIED_UMPEG";
                   const isRejected = doc.status_verifikasi === "REJECTED";
+                  const matchedSlot = slotCatalog.find((s) => matchVaultDocToSlot(doc, s));
 
                   return (
                     <article
-                      key={entry.id}
+                      key={doc.id}
                       className={`bg-white rounded-[22px] p-5 flex flex-col justify-between gap-4 border transition hover:shadow-md ${
                         isRejected ? "border-[#f5b4c1]" : "border-[#ecebf2]"
                       }`}
                     >
                       <button
                         type="button"
-                        onClick={() => runSmoothTransition(() => setSelectedEntryId(entry.id), detailPaneRef)}
+                        onClick={() =>
+                          runSmoothTransition(() => setSelectedDocId(doc.id), detailPaneRef)
+                        }
                         className="text-left space-y-2 w-full group"
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -790,9 +848,9 @@ export default function VaultPage() {
                         <p className="text-xs text-[#4b4858]">
                           {doc.category_label} · v{doc.version} · {doc.tmt_or_year} · {doc.size_label}
                         </p>
-                        {entry.legalSlot && (
+                        {matchedSlot && (
                           <p className="text-[11px] font-semibold text-[#575468]">
-                            Dasar: {entry.legalSlot.dasarHukum}
+                            {matchedSlot.dasarHukum}
                           </p>
                         )}
 
@@ -806,16 +864,18 @@ export default function VaultPage() {
                       <div className="w-full flex items-center gap-2 pt-3 border-t border-[#f3f3f6]">
                         <button
                           type="button"
-                          onClick={() => runSmoothTransition(() => setSelectedEntryId(entry.id), detailPaneRef)}
+                          onClick={() =>
+                            runSmoothTransition(() => setSelectedDocId(doc.id), detailPaneRef)
+                          }
                           className="flex-1 py-2 px-3 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-[#1e1b29] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
                         >
                           <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Pratinjau</span>
+                          <span>Pratinjau &amp; Kelola</span>
                         </button>
 
                         <button
                           type="button"
-                          onClick={() => openEntryActionModal(entry)}
+                          onClick={() => openReplaceModal(doc)}
                           className={`flex-1 py-2 px-3 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${actionMeta.toneClass}`}
                         >
                           <UploadCloud className="w-3.5 h-3.5" aria-hidden="true" />
@@ -825,38 +885,13 @@ export default function VaultPage() {
                     </article>
                   );
                 })}
-
-                {/* Kartu Tambahan Dinamis untuk Tahun / KGB / Golongan / Dokumen Kustom Lainnya */}
-                <article className="bg-[#ebe1fc]/45 rounded-[22px] p-5 flex flex-col justify-between gap-4 border-2 border-dashed border-[#c4b1eb]">
-                  <div className="space-y-2">
-                    <span className="w-9 h-9 rounded-xl bg-[#ebe1fc] text-[#1e192c] flex items-center justify-center">
-                      <Plus className="w-4 h-4" aria-hidden="true" />
-                    </span>
-                    <h2 className="text-base font-extrabold text-[#1e1b29] leading-snug">
-                      Tambah Dokumen / Tahun / Golongan Lain
-                    </h2>
-                    <p className="text-xs text-[#4a4359] leading-relaxed">
-                      Unggah SKP tahun berbeda, KGB multi-periode, SK Pangkat tambahan (I/a–IV/e), atau dokumen kepegawaian khusus lainnya.
-                    </p>
-                  </div>
-                  <div className="pt-3 border-t border-[#ddd1f6]">
-                    <button
-                      type="button"
-                      onClick={() => openCustomUploadModal()}
-                      className="w-full py-2.5 px-4 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
-                    >
-                      <UploadCloud className="w-4 h-4" aria-hidden="true" />
-                      <span>Tambah Dokumen Baru</span>
-                    </button>
-                  </div>
-                </article>
               </div>
             )}
           </div>
         </section>
       ) : (
         <div className="split-master-detail flex-1">
-          {/* Daftar Dokumen Kiri (Hanya daftar & pencarian — tanpa tombol unggah ganda) */}
+          {/* Daftar Dokumen Kiri (Ringkas — tanpa tombol ganda) */}
           <section
             style={{ viewTransitionName: "vault-master-panel" }}
             className="bg-white p-5 border-b xl:border-b-0 xl:border-r border-[#ecebf2] space-y-4"
@@ -864,13 +899,13 @@ export default function VaultPage() {
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => runSmoothTransition(() => setSelectedEntryId(null))}
+                onClick={() => runSmoothTransition(() => setSelectedDocId(null))}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs font-bold text-[#1e1b29]"
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Lihat Semua Dokumen</span>
               </button>
-              <span className="text-xs font-bold text-[#575468]">{filteredEntries.length} tempat/berkas</span>
+              <span className="text-xs font-bold text-[#575468]">{filteredDocs.length} dokumen</span>
             </div>
 
             <div className="relative">
@@ -884,7 +919,7 @@ export default function VaultPage() {
               <input
                 id="vault-search-side"
                 type="search"
-                placeholder="Cari dokumen atau I/a–IV/e..."
+                placeholder="Cari dokumen..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-10 pr-3 py-2 rounded-full bg-[#f6f6f9] border border-[#e5e4ec] text-xs text-[#1e1b29]"
@@ -892,45 +927,19 @@ export default function VaultPage() {
             </div>
 
             <div className="space-y-2 max-h-[68vh] overflow-y-auto pr-0.5">
-              {filteredEntries.map((entry) => {
-                const active = entry.id === selectedEntry.id;
-
-                if (!entry.hasFile) {
-                  return (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      onClick={() => runSmoothTransition(() => setSelectedEntryId(entry.id), detailPaneRef)}
-                      className={`w-full text-left rounded-2xl p-3.5 space-y-1.5 transition ${
-                        active
-                          ? "bg-white border-2 border-[#1e1b29] shadow-sm"
-                          : "bg-white border border-dashed border-[#dfd6c5] hover:border-[#9e9ab0]"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs sm:text-sm font-extrabold text-[#1e1b29] leading-snug">
-                          {entry.slot.nama_doc}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#fdebd2] text-[#5d4b32] shrink-0">
-                          Kosong
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-[#575468]">
-                        {entry.slot.category_label} · Belum Diunggah
-                      </div>
-                    </button>
-                  );
-                }
-
-                const doc = entry.doc;
+              {filteredDocs.map((doc) => {
+                const active = doc.id === selectedDoc.id;
                 const isVerified =
-                  doc.status_verifikasi === "VERIFIED_OFFICIAL" || doc.status_verifikasi === "VERIFIED_UMPEG";
+                  doc.status_verifikasi === "VERIFIED_OFFICIAL" ||
+                  doc.status_verifikasi === "VERIFIED_UMPEG";
                 const isRejected = doc.status_verifikasi === "REJECTED";
                 return (
                   <button
-                    key={entry.id}
+                    key={doc.id}
                     type="button"
-                    onClick={() => runSmoothTransition(() => setSelectedEntryId(entry.id), detailPaneRef)}
+                    onClick={() =>
+                      runSmoothTransition(() => setSelectedDocId(doc.id), detailPaneRef)
+                    }
                     className={`w-full text-left rounded-2xl p-3.5 space-y-1.5 transition ${
                       active
                         ? "bg-white border-2 border-[#1e1b29] shadow-sm"
@@ -962,173 +971,125 @@ export default function VaultPage() {
             </div>
           </section>
 
-          {/* Detail Dokumen & Satu Tombol Dinamis di Samping */}
+          {/* Detail Dokumen & Pengelolaan (Perbarui File, Edit Info, Riwayat, Hapus) */}
           <section
             ref={detailPaneRef}
             tabIndex={-1}
             className="bg-[#f6f6f9] fluid-pad space-y-4 detail-pane-reveal focus:outline-none cq-panel"
           >
             {(() => {
-              const singleBtn = getSingleActionButtonMeta(selectedEntry);
+              const singleBtn = singleActionLabel(selectedDoc);
+              const matchedSlot = slotCatalog.find((s) => matchVaultDocToSlot(selectedDoc, s));
 
-              if (!selectedEntry.hasFile) {
-                return (
-                  <>
-                    <div className="bg-white rounded-[22px] p-5 border border-[#ecebf2] space-y-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <span className="px-3 py-1 rounded-full bg-[#ebe1fc] text-[#1e192c] text-xs font-bold">
-                            {selectedEntry.slot.category_label}
-                          </span>
-                          <h2 className="text-lg font-extrabold text-[#1e1b29] mt-2">
-                            {selectedEntry.slot.nama_doc}
-                          </h2>
-                          <p className="text-xs text-[#575468] mt-0.5">
-                            {selectedEntry.slot.defaultYearOrTmt} · {selectedEntry.slot.jalurTerkait}
-                          </p>
-                        </div>
-
-                        <span className="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-[#fdebd2] text-[#5d4b32]">
-                          Belum Diunggah
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-[#f6f6f9] rounded-2xl p-3.5">
-                        <div>
-                          <div className="text-[#575468]">Acuan Dasar Hukum</div>
-                          <div className="font-bold text-[#1e1b29] mt-0.5">
-                            {selectedEntry.slot.dasarHukum}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[#575468]">Peruntukan / Jalur</div>
-                          <div className="font-bold text-[#1e1b29] mt-0.5">
-                            {selectedEntry.slot.jalurTerkait}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => openEntryActionModal(selectedEntry)}
-                          className={`py-2.5 px-5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition ${singleBtn.toneClass}`}
-                        >
-                          <UploadCloud className="w-4 h-4" aria-hidden="true" />
-                          <span>{singleBtn.label}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => runSmoothTransition(() => setSelectedEntryId(null))}
-                          className="ml-auto py-2 px-4 rounded-full border border-[#dfdde8] bg-white hover:bg-[#f6f6f9] text-xs font-bold text-[#1e1b29]"
-                        >
-                          Tutup
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="bg-white rounded-[22px] p-10 border-2 border-dashed border-[#d8d6e2] text-center space-y-3 min-h-[340px] flex flex-col items-center justify-center">
-                      <UploadCloud className="w-10 h-10 text-[#575468]" aria-hidden="true" />
-                      <h3 className="text-base font-extrabold text-[#1e1b29]">Tempat Unggah Tersedia</h3>
-                      <p className="text-xs sm:text-sm text-[#575468] max-w-md leading-relaxed">
-                        {selectedEntry.slot.placeholderNote} Klik tombol <strong>Unggah Dokumen</strong> di atas untuk mengisi berkas PDF.
-                      </p>
-                    </div>
-                  </>
-                );
-              }
-
-              const doc = selectedEntry.doc;
               return (
                 <>
                   <div className="bg-white rounded-[22px] p-5 border border-[#ecebf2] space-y-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <span className="px-3 py-1 rounded-full bg-[#ebe1fc] text-[#1e192c] text-xs font-bold">
-                          {doc.category_label}
+                          {selectedDoc.category_label}
                         </span>
-                        <h2 className="text-lg font-extrabold text-[#1e1b29] mt-2">{doc.nama_doc}</h2>
+                        <h2 className="text-lg font-extrabold text-[#1e1b29] mt-2">
+                          {selectedDoc.nama_doc}
+                        </h2>
                         <p className="text-xs font-mono text-[#575468] break-all mt-0.5">
-                          {doc.standardized_filename}
+                          {selectedDoc.standardized_filename}
                         </p>
                       </div>
 
                       <span
                         className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold ${
-                          doc.status_verifikasi === "REJECTED"
+                          selectedDoc.status_verifikasi === "REJECTED"
                             ? "bg-[#ffe6eb] text-[#6b1027]"
-                            : doc.status_verifikasi === "VERIFIED_OFFICIAL" ||
-                                doc.status_verifikasi === "VERIFIED_UMPEG"
+                            : selectedDoc.status_verifikasi === "VERIFIED_OFFICIAL" ||
+                                selectedDoc.status_verifikasi === "VERIFIED_UMPEG"
                               ? "bg-[#d7eff5] text-[#1e1b29]"
                               : "bg-[#fdebd2] text-[#5d4b32]"
                         }`}
                       >
-                        {formatVaultStatus(doc.status_verifikasi)}
+                        {formatVaultStatus(selectedDoc.status_verifikasi)}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-[#f6f6f9] rounded-2xl p-3.5">
                       <div>
                         <div className="text-[#575468]">Nomor Dokumen</div>
-                        <div className="font-bold text-[#1e1b29] mt-0.5">{doc.nomor_dokumen}</div>
+                        <div className="font-bold text-[#1e1b29] mt-0.5">{selectedDoc.nomor_dokumen}</div>
                       </div>
                       <div>
                         <div className="text-[#575468]">Tahun / TMT</div>
-                        <div className="font-bold text-[#1e1b29] mt-0.5">{doc.tmt_or_year}</div>
+                        <div className="font-bold text-[#1e1b29] mt-0.5">{selectedDoc.tmt_or_year}</div>
                       </div>
                       <div>
                         <div className="text-[#575468]">Versi &amp; Ukuran</div>
                         <div className="font-bold text-[#1e1b29] mt-0.5">
-                          v{doc.version} · {doc.size_label}
+                          v{selectedDoc.version} · {selectedDoc.size_label}
                         </div>
                       </div>
                       <div>
                         <div className="text-[#575468]">Status TTE</div>
                         <div className="font-bold text-[#1e1b29] mt-0.5">
-                          {formatCompressionLabel(doc.compression_status)}
+                          {formatCompressionLabel(selectedDoc.compression_status)}
                         </div>
                       </div>
                     </div>
 
-                    {selectedEntry.legalSlot && (
+                    {matchedSlot && (
                       <div className="rounded-2xl bg-[#f6f6f9] px-4 py-2.5 text-xs text-[#4a4359]">
-                        <strong>Dasar Hukum:</strong> {selectedEntry.legalSlot.dasarHukum} ({selectedEntry.legalSlot.jalurTerkait})
+                        <strong>Dasar Hukum:</strong> {matchedSlot.dasarHukum} ({matchedSlot.jalurTerkait})
                       </div>
                     )}
 
-                    {doc.catatan_revisi && (
+                    {selectedDoc.catatan_revisi && (
                       <div className="rounded-2xl bg-[#ffe6eb] p-4 text-xs sm:text-sm text-[#6b1027]">
-                        <strong>Catatan Pemeriksa:</strong> {doc.catatan_revisi}
+                        <strong>Catatan Pemeriksa:</strong> {selectedDoc.catatan_revisi}
                       </div>
                     )}
 
                     <div className="flex flex-wrap items-center gap-2.5">
                       <button
                         type="button"
-                        onClick={() => openEntryActionModal(selectedEntry)}
+                        onClick={() => openReplaceModal(selectedDoc)}
                         className={`py-2.5 px-5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition ${singleBtn.toneClass}`}
                       >
                         <UploadCloud className="w-4 h-4" aria-hidden="true" />
                         <span>{singleBtn.label}</span>
                       </button>
 
-                      {doc.archived_versions.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => openEditMetaModal(selectedDoc)}
+                        className="py-2.5 px-4 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs sm:text-sm font-bold text-[#1e1b29] inline-flex items-center gap-1.5 transition"
+                      >
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Edit Info</span>
+                      </button>
+
+                      {selectedDoc.archived_versions.length > 0 && (
                         <button
                           type="button"
                           onClick={() => {
-                            setHistoryDoc(doc);
+                            setHistoryDoc(selectedDoc);
                             historyDialogRef.current?.showModal();
                           }}
                           className="py-2.5 px-4 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs sm:text-sm font-bold text-[#1e1b29]"
                         >
-                          Riwayat Versi ({doc.archived_versions.length})
+                          Riwayat Versi ({selectedDoc.archived_versions.length})
                         </button>
                       )}
 
                       <button
                         type="button"
-                        onClick={() => runSmoothTransition(() => setSelectedEntryId(null))}
+                        onClick={() => openDeleteConfirmModal(selectedDoc)}
+                        className="py-2.5 px-4 rounded-full bg-[#ffe6eb]/80 hover:bg-[#ffd4dd] text-xs sm:text-sm font-bold text-[#6b1027] inline-flex items-center gap-1.5 transition"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Hapus</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => runSmoothTransition(() => setSelectedDocId(null))}
                         className="ml-auto py-2 px-4 rounded-full border border-[#dfdde8] bg-white hover:bg-[#f6f6f9] text-xs font-bold text-[#1e1b29]"
                       >
                         Tutup Pratinjau
@@ -1137,9 +1098,9 @@ export default function VaultPage() {
                   </div>
 
                   <PdfPreviewMock
-                    filename={doc.standardized_filename}
-                    docTitle={doc.nama_doc}
-                    subtitle={`${doc.tmt_or_year} · Nomor ${doc.nomor_dokumen}`}
+                    filename={selectedDoc.standardized_filename}
+                    docTitle={selectedDoc.nama_doc}
+                    subtitle={`${selectedDoc.tmt_or_year} · Nomor ${selectedDoc.nomor_dokumen}`}
                     subjectName={user.nama_lengkap}
                     subjectNip={user.nip}
                     rankLabel={user.current_rank?.kode_golongan ?? "-"}
@@ -1164,7 +1125,10 @@ export default function VaultPage() {
             Riwayat Versi Dokumen
           </h2>
           <form method="dialog">
-            <button type="submit" className="px-3.5 py-1.5 rounded-full bg-[#1e1b29] text-white text-xs font-bold">
+            <button
+              type="submit"
+              className="px-3.5 py-1.5 rounded-full bg-[#1e1b29] text-white text-xs font-bold"
+            >
               Tutup
             </button>
           </form>
@@ -1188,7 +1152,7 @@ export default function VaultPage() {
         </div>
       </dialog>
 
-      {/* Upload / Replace / Dynamic Add Modal */}
+      {/* Add / Replace Document Modal */}
       <dialog
         ref={uploadDialogRef}
         aria-labelledby="dlg-vault-upload-title"
@@ -1199,100 +1163,94 @@ export default function VaultPage() {
             <h2 id="dlg-vault-upload-title" className="text-base font-extrabold text-[#1e1b29]">
               {replaceTarget
                 ? `Perbarui Dokumen (v${replaceTarget.version + 1})`
-                : isCustomAddMode
-                  ? "Tambah Dokumen / Jenjang Pangkat Baru"
-                  : `Unggah ${uploadSlotTarget?.nama_doc ?? "Dokumen"}`}
+                : "Tambah Dokumen Berdasarkan Kategori"}
             </h2>
-            {(replaceTarget || uploadSlotTarget) && (
-              <p className="text-xs text-[#575468]">
-                {replaceTarget
-                  ? replaceTarget.nama_doc
-                  : `${uploadSlotTarget?.category_label} · ${uploadSlotTarget?.dasarHukum}`}
-              </p>
-            )}
+            <p className="text-xs text-[#575468]">
+              {replaceTarget
+                ? replaceTarget.nama_doc
+                : isPppk
+                  ? "Pilih kategori berkas PPPK (kontrak, KGB, orientasi/profesi, ijazah, atau SKP), lalu unggah PDF."
+                  : "Pilih kategori, jenis berkas (termasuk Golongan I/a–IV/e), lalu unggah PDF."}
+            </p>
           </div>
           <form method="dialog">
-            <button type="submit" className="px-3.5 py-1.5 rounded-full bg-[#f6f6f9] text-[#1e1b29] text-xs font-bold">
+            <button
+              type="submit"
+              className="px-3.5 py-1.5 rounded-full bg-[#f6f6f9] text-[#1e1b29] text-xs font-bold"
+            >
               Batal
             </button>
           </form>
         </div>
 
         <form onSubmit={handleSaveUpload} className="p-5 space-y-4">
-          {isCustomAddMode && (
+          {!replaceTarget && (
             <div className="space-y-3 rounded-2xl bg-[#f6f6f9] p-3.5 border border-[#ecebf2]">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="vault-custom-cat" className="block text-xs font-bold text-[#1e1b29] mb-1">
-                    Kategori Arsip
+                  <label htmlFor="vault-add-cat" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                    1. Pilih Kategori
                   </label>
                   <select
-                    id="vault-custom-cat"
-                    value={customCategory}
-                    onChange={(e) => {
-                      const nextCat = e.target.value as VaultDocumentItem["category_id"];
-                      setCustomCategory(nextCat);
-                      if (nextCat === "chrono" && user.status_kepegawaian === "PNS") {
-                        setDocTypeCode("SK_KP_RANK");
-                      } else if (nextCat === "yearly") {
-                        setDocTypeCode("SKP_TAHUN_BEBAS");
-                      } else {
-                        const first = slotCatalog.find((s) => s.category_id === nextCat);
-                        setDocTypeCode(first?.slotId ?? "DOKUMEN_KUSTOM");
-                      }
-                    }}
-                    className="w-full rounded-xl border border-[#dfdde8] bg-white px-3 py-2 text-xs font-semibold text-[#1e1b29]"
+                    id="vault-add-cat"
+                    value={formCategory}
+                    onChange={(e) =>
+                      applyCategoryDefaults(e.target.value as VaultDocumentItem["category_id"])
+                    }
+                    className="w-full rounded-xl border border-[#dfdde8] bg-white px-3 py-2 text-xs font-bold text-[#1e1b29]"
                   >
-                    <option value="single">Identitas &amp; SK Dasar</option>
-                    <option value="chrono">Kepangkatan (I/a–IV/e) &amp; Gaji</option>
-                    <option value="jabatan">Jabatan, Diklat &amp; Kompetensi</option>
-                    <option value="pendidikan">Pendidikan &amp; Ijazah</option>
-                    <option value="yearly">Kinerja SKP Tahunan</option>
+                    {categoryConfigs.map((cfg) => (
+                      <option key={cfg.id} value={cfg.id}>
+                        {cfg.fullLabel}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
                 <div>
-                  <label htmlFor="vault-custom-type" className="block text-xs font-bold text-[#1e1b29] mb-1">
-                    Jenis Dokumen Resmi
+                  <label htmlFor="vault-add-type" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                    2. Pilih Jenis Dokumen
                   </label>
                   <select
-                    id="vault-custom-type"
-                    value={docTypeCode}
+                    id="vault-add-type"
+                    value={formTemplateId}
                     onChange={(e) => {
                       const val = e.target.value;
-                      setDocTypeCode(val);
+                      setFormTemplateId(val);
                       const found = slotCatalog.find((s) => s.slotId === val);
                       if (found) setTmtOrYear(found.defaultYearOrTmt);
                     }}
-                    className="w-full rounded-xl border border-[#dfdde8] bg-white px-3 py-2 text-xs font-semibold text-[#1e1b29]"
+                    className="w-full rounded-xl border border-[#dfdde8] bg-white px-3 py-2 text-xs font-bold text-[#1e1b29]"
                   >
-                    {customCategory === "chrono" && user.status_kepegawaian === "PNS" && (
+                    {formCategory === "chrono" && !isPppk && (
                       <option value="SK_KP_RANK">SK Kenaikan Pangkat (Pilih Golongan I/a–IV/e)</option>
                     )}
-                    {customCategory === "yearly" && (
-                      <option value="SKP_TAHUN_BEBAS">SKP e-Kinerja Tahunan (Tahun Bebas)</option>
+                    {formCategory === "yearly" && (
+                      <option value="SKP_TAHUN_BEBAS">
+                        {isPppk ? "Evaluasi Kinerja PPPK (SKP)" : "SKP e-Kinerja Tahunan"}
+                      </option>
                     )}
                     {slotCatalog
-                      .filter((s) => s.category_id === customCategory && !s.isRankStep)
+                      .filter((s) => s.category_id === formCategory && !s.isRankStep)
                       .map((s) => (
                         <option key={s.slotId} value={s.slotId}>
                           {s.nama_doc}
                         </option>
                       ))}
-                    <option value="DOKUMEN_KUSTOM">+ Dokumen Lainnya (Tulis Judul Sendiri)</option>
+                    <option value="DOKUMEN_KUSTOM">+ Dokumen Baru (Tulis Judul Sendiri)</option>
                   </select>
                 </div>
               </div>
 
-              {docTypeCode === "SK_KP_RANK" && (
+              {formTemplateId === "SK_KP_RANK" && (
                 <div>
-                  <label htmlFor="vault-custom-rank" className="block text-xs font-bold text-[#1e1b29] mb-1">
-                    Pilih Golongan Ruang Pangkat (Terendah I/a s.d. Tertinggi IV/e)
+                  <label htmlFor="vault-add-rank" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                    3. Pilih Golongan Ruang (I/a s.d. IV/e)
                   </label>
                   <select
-                    id="vault-custom-rank"
-                    value={customRankCode}
-                    onChange={(e) => setCustomRankCode(e.target.value)}
+                    id="vault-add-rank"
+                    value={formRankCode}
+                    onChange={(e) => setFormRankCode(e.target.value)}
                     className="w-full rounded-xl border border-[#dfdde8] bg-white px-3 py-2 text-xs font-bold text-[#1e1b29]"
                   >
                     {MASTER_RANKS.map((r) => (
@@ -1304,21 +1262,50 @@ export default function VaultPage() {
                 </div>
               )}
 
-              {docTypeCode === "DOKUMEN_KUSTOM" && (
+              {formTemplateId === "SKP_TAHUN_BEBAS" && (
                 <div>
-                  <label htmlFor="vault-custom-title" className="block text-xs font-bold text-[#1e1b29] mb-1">
-                    Nama / Judul Dokumen Tambahan
+                  <label htmlFor="vault-add-year" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                    3. Pilih Tahun Penilaian SKP
+                  </label>
+                  <select
+                    id="vault-add-year"
+                    value={formSkpYear}
+                    onChange={(e) => {
+                      setFormSkpYear(e.target.value);
+                      setTmtOrYear(e.target.value);
+                    }}
+                    className="w-full rounded-xl border border-[#dfdde8] bg-white px-3 py-2 text-xs font-bold text-[#1e1b29]"
+                  >
+                    {SKP_YEAR_OPTIONS.map((yr) => (
+                      <option key={yr} value={yr}>
+                        Tahun {yr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {formTemplateId === "DOKUMEN_KUSTOM" && (
+                <div>
+                  <label htmlFor="vault-add-custom" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                    Nama / Judul Dokumen Baru
                   </label>
                   <input
-                    id="vault-custom-title"
+                    id="vault-add-custom"
                     type="text"
                     required
-                    placeholder="Contoh: Sertifikat Diklat Teknis / SK Penugasan / Piagam"
-                    value={customDocTitle}
-                    onChange={(e) => setCustomDocTitle(e.target.value)}
+                    placeholder="Contoh: Sertifikat Diklat Teknis / SK Penugasan"
+                    value={formCustomTitle}
+                    onChange={(e) => setFormCustomTitle(e.target.value)}
                     className="w-full rounded-xl border border-[#dfdde8] bg-white px-3.5 py-2 text-xs font-medium"
                   />
                 </div>
+              )}
+
+              {selectedModalTemplate && (
+                <p className="text-[11px] text-[#4a4359] leading-relaxed">
+                  <strong>{selectedModalTemplate.dasarHukum}:</strong> {selectedModalTemplate.placeholderNote}
+                </p>
               )}
             </div>
           )}
@@ -1403,9 +1390,170 @@ export default function VaultPage() {
             type="submit"
             className="w-full py-2.5 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-white text-xs font-bold transition"
           >
-            {replaceTarget ? "Simpan Pembaruan" : "Simpan & Unggah Dokumen"}
+            {replaceTarget ? "Simpan Pembaruan File" : "Simpan Dokumen ke Brankas"}
           </button>
         </form>
+      </dialog>
+
+      {/* Edit Metadata Modal */}
+      <dialog
+        ref={editDialogRef}
+        aria-labelledby="dlg-vault-edit-title"
+        className="m-auto rounded-[24px] p-0 w-[min(94dvw,500px)] bg-white shadow-2xl border border-[#ecebf2] backdrop:bg-[#1e1b29]/40"
+      >
+        <div className="p-5 border-b border-[#ecebf2] flex items-center justify-between">
+          <div>
+            <h2 id="dlg-vault-edit-title" className="text-base font-extrabold text-[#1e1b29]">
+              Edit Informasi Dokumen
+            </h2>
+            <p className="text-xs text-[#575468]">Perbaiki judul, kategori, nomor, atau TMT dokumen.</p>
+          </div>
+          <form method="dialog">
+            <button
+              type="submit"
+              className="px-3.5 py-1.5 rounded-full bg-[#f6f6f9] text-[#1e1b29] text-xs font-bold"
+            >
+              Batal
+            </button>
+          </form>
+        </div>
+
+        <form onSubmit={handleSaveEditMeta} className="p-5 space-y-4">
+          <div>
+            <label htmlFor="edit-doc-title" className="block text-xs font-bold text-[#1e1b29] mb-1">
+              Nama / Judul Dokumen
+            </label>
+            <input
+              id="edit-doc-title"
+              type="text"
+              required
+              value={formCustomTitle}
+              onChange={(e) => setFormCustomTitle(e.target.value)}
+              className="w-full rounded-xl border border-[#dfdde8] px-3.5 py-2 text-xs font-medium"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="edit-doc-cat" className="block text-xs font-bold text-[#1e1b29] mb-1">
+              Kategori Arsip
+            </label>
+            <select
+              id="edit-doc-cat"
+              value={formCategory}
+              onChange={(e) => setFormCategory(e.target.value as VaultDocumentItem["category_id"])}
+              className="w-full rounded-xl border border-[#dfdde8] bg-white px-3 py-2 text-xs font-bold text-[#1e1b29]"
+            >
+              {categoryConfigs.map((cfg) => (
+                <option key={cfg.id} value={cfg.id}>
+                  {cfg.fullLabel}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {!isPppk && editTarget?.kode_doc.startsWith("SK_KP_") && formCategory === "chrono" && (
+            <div>
+              <label htmlFor="edit-doc-rank" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                Golongan Ruang Pangkat
+              </label>
+              <select
+                id="edit-doc-rank"
+                value={formRankCode}
+                onChange={(e) => {
+                  const nextGol = e.target.value;
+                  setFormRankCode(nextGol);
+                  const found = MASTER_RANKS.find((r) => r.kode_golongan === nextGol);
+                  if (found) {
+                    setFormCustomTitle(`SK Kenaikan Pangkat Gol. ${found.kode_golongan} (${found.nama_pangkat})`);
+                  }
+                }}
+                className="w-full rounded-xl border border-[#dfdde8] bg-white px-3 py-2 text-xs font-bold text-[#1e1b29]"
+              >
+                {MASTER_RANKS.map((r) => (
+                  <option key={r.id} value={r.kode_golongan}>
+                    {r.kode_golongan} — {r.nama_pangkat}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="edit-doc-nomor" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                Nomor Dokumen / SK
+              </label>
+              <input
+                id="edit-doc-nomor"
+                type="text"
+                required
+                value={nomorDokumen}
+                onChange={(e) => setNomorDokumen(e.target.value)}
+                className="w-full rounded-xl border border-[#dfdde8] px-3.5 py-2 text-xs font-medium"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="edit-doc-tmt" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                Tahun / TMT
+              </label>
+              <input
+                id="edit-doc-tmt"
+                type="text"
+                required
+                value={tmtOrYear}
+                onChange={(e) => setTmtOrYear(e.target.value)}
+                className="w-full rounded-xl border border-[#dfdde8] px-3.5 py-2 text-xs font-medium"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="w-full py-2.5 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-white text-xs font-bold transition"
+          >
+            Simpan Perubahan
+          </button>
+        </form>
+      </dialog>
+
+      {/* Delete Confirmation Modal */}
+      <dialog
+        ref={deleteDialogRef}
+        aria-labelledby="dlg-vault-delete-title"
+        className="m-auto rounded-[24px] p-0 w-[min(92dvw,440px)] bg-white shadow-2xl border border-[#ecebf2] backdrop:bg-[#1e1b29]/40"
+      >
+        <div className="p-5 space-y-4">
+          <h2 id="dlg-vault-delete-title" className="text-base font-extrabold text-[#1e1b29]">
+            Hapus Dokumen dari Brankas?
+          </h2>
+          <p className="text-xs text-[#4b4858] leading-relaxed">
+            Dokumen <strong>{deleteTarget?.nama_doc}</strong> ({deleteTarget?.tmt_or_year}) akan dihapus dari daftar arsip Anda.
+          </p>
+          {(deleteTarget?.status_verifikasi === "VERIFIED_OFFICIAL" ||
+            deleteTarget?.status_verifikasi === "VERIFIED_UMPEG") && (
+            <div className="rounded-xl bg-[#ffe6eb] border border-[#f5b4c1] p-3 text-[11px] font-semibold text-[#6b1027]">
+              Perhatian: Dokumen ini sudah terverifikasi ({formatVaultStatus(deleteTarget.status_verifikasi)}). Pastikan Anda memang tidak lagi memerlukannya.
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <form method="dialog">
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-full bg-[#f6f6f9] text-xs font-bold text-[#1e1b29]"
+              >
+                Batal
+              </button>
+            </form>
+            <button
+              type="button"
+              onClick={handleConfirmDelete}
+              className="px-4 py-2 rounded-full bg-[#93000a] hover:bg-[#720007] text-white text-xs font-bold transition"
+            >
+              Ya, Hapus Dokumen
+            </button>
+          </div>
+        </div>
       </dialog>
     </AppShell>
   );

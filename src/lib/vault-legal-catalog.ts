@@ -1,4 +1,5 @@
-import { MASTER_RANKS, type VaultDocumentItem } from "@/lib/mock-data";
+import type { EmployeeSession, MasterEducationLevel, MasterRank } from "@/lib/api";
+import { MASTER_RANKS, type KpProposalItem, type VaultDocumentItem } from "@/lib/mock-data";
 
 export interface VaultLegalBasisItem {
   id: string;
@@ -23,7 +24,7 @@ export interface VaultLegalSlotTemplate {
   isRankStep?: boolean;
 }
 
-/** Ringkasan payung hukum resmi penyusunan seluruh tempat unggah Brankas Dokumen ASN. */
+/** Ringkasan payung hukum resmi penyusunan seluruh tempat unggah Brankas Dokumen ASN (PNS). */
 export const VAULT_LEGAL_BASIS: VaultLegalBasisItem[] = [
   {
     id: "uu-20-2023",
@@ -62,6 +63,119 @@ export const VAULT_LEGAL_BASIS: VaultLegalBasisItem[] = [
     cakupanDokumen: "Ijazah berjenjang, Izin/Tugas Belajar, Akreditasi Prodi, STL Ujian PI, STLUD Tk. I/II, Pencantuman Gelar BKN.",
   },
 ];
+
+/** Payung hukum khusus penyusunan kategori Brankas Dokumen PPPK (non-Kenaikan Pangkat PNS). */
+export const PPPK_LEGAL_BASIS: VaultLegalBasisItem[] = [
+  {
+    id: "pppk-uu-20-2023",
+    regulasi: "UU No. 20 Tahun 2023 & PP No. 49 Tahun 2018",
+    tentang: "Manajemen Pegawai Pemerintah dengan Perjanjian Kerja (PPPK)",
+    cakupanDokumen: "SK Pengangkatan, Naskah Perjanjian Kerja (PK), serta evaluasi perpanjangan masa hubungan kerja PPPK.",
+  },
+  {
+    id: "pppk-perbkn-1-2019",
+    regulasi: "Peraturan BKN No. 1 Tahun 2019 jo. No. 18 Tahun 2020",
+    tentang: "Petunjuk Teknis Pengadaan & SPMT PPPK",
+    cakupanDokumen: "NI PPPK, SPMT, Kartu ASN Virtual, dan verifikasi ijazah pengangkatan awal.",
+  },
+  {
+    id: "pppk-kgb-7-2023",
+    regulasi: "PermenPAN-RB No. 7 Tahun 2023",
+    tentang: "Kenaikan Gaji Berkala (KGB) & Kenaikan Gaji Istimewa PPPK",
+    cakupanDokumen: "Arsip SK KGB berkala serta syarat evaluasi kinerja kontrak sebagai dasar penyesuaian penghasilan PPPK.",
+  },
+  {
+    id: "pppk-perlan-15-2020",
+    regulasi: "Peraturan LAN No. 15 Tahun 2020 & UU Profesi",
+    tentang: "Pengembangan Kompetensi & Orientasi PPPK",
+    cakupanDokumen: "Sertifikat Orientasi PPPK, uji kompetensi teknis, serta STR/SIP Nakes atau Sertifikat Pendidik Guru.",
+  },
+  {
+    id: "pppk-skp-6-2022",
+    regulasi: "PermenPAN-RB No. 6 Tahun 2022",
+    tentang: "Pengelolaan Kinerja Pegawai ASN (SKP PPPK)",
+    cakupanDokumen: "Evaluasi SKP e-Kinerja PPPK tahunan PDF ber-TTE sebagai dasar KGB dan perpanjangan kontrak.",
+  },
+];
+
+export interface VaultCategoryConfig {
+  id: VaultDocumentItem["category_id"];
+  tabLabel: string;
+  fullLabel: string;
+  subPickerTitle: string;
+}
+
+export function getVaultCategoryConfigs(
+  statusKepegawaian?: string,
+): VaultCategoryConfig[] {
+  if (statusKepegawaian === "PPPK") {
+    return [
+      {
+        id: "single",
+        tabLabel: "SK & Kontrak",
+        fullLabel: "SK & Perjanjian Kerja",
+        subPickerTitle: "Pilih Dokumen Dasar & Perjanjian Kerja PPPK",
+      },
+      {
+        id: "chrono",
+        tabLabel: "Kontrak & KGB",
+        fullLabel: "Perpanjangan Kontrak & Gaji (KGB)",
+        subPickerTitle: "Pilih Dokumen Perpanjangan Kontrak atau KGB PPPK",
+      },
+      {
+        id: "jabatan",
+        tabLabel: "Tugas & Profesi",
+        fullLabel: "Tugas, Orientasi & Profesi",
+        subPickerTitle: "Pilih Dokumen SPMT, Orientasi, atau Izin Profesi PPPK",
+      },
+      {
+        id: "pendidikan",
+        tabLabel: "Ijazah & Gelar",
+        fullLabel: "Ijazah & Kualifikasi",
+        subPickerTitle: "Pilih Dokumen Pendidikan & Akreditasi PPPK",
+      },
+      {
+        id: "yearly",
+        tabLabel: "Evaluasi Kinerja",
+        fullLabel: "Evaluasi Kinerja (SKP)",
+        subPickerTitle: "Pilih Tahun Evaluasi Kinerja Kontrak (SKP) PPPK",
+      },
+    ];
+  }
+
+  return [
+    {
+      id: "single",
+      tabLabel: "SK Dasar",
+      fullLabel: "Identitas & Dasar",
+      subPickerTitle: "Pilih Jenis Dokumen Identitas & SK Dasar PNS",
+    },
+    {
+      id: "chrono",
+      tabLabel: "Pangkat & Gaji",
+      fullLabel: "Kepangkatan & Gaji",
+      subPickerTitle: "Pilih Golongan Pangkat (I/a – IV/e) atau Jenis Kepangkatan",
+    },
+    {
+      id: "jabatan",
+      tabLabel: "Jabatan",
+      fullLabel: "Jabatan & Kompetensi",
+      subPickerTitle: "Pilih Jenis Dokumen Jabatan, Diklat & Kompetensi",
+    },
+    {
+      id: "pendidikan",
+      tabLabel: "Pendidikan",
+      fullLabel: "Pendidikan & Ijazah",
+      subPickerTitle: "Pilih Jenis / Jenjang Pendidikan & Pengembangan Karier",
+    },
+    {
+      id: "yearly",
+      tabLabel: "SKP Tahunan",
+      fullLabel: "Kinerja SKP",
+      subPickerTitle: "Pilih Tahun Penilaian SKP",
+    },
+  ];
+}
 
 function rankToDocCode(kodeGolongan: string): string {
   return `SK_KP_${kodeGolongan.replace("/", "").toUpperCase()}`;
@@ -508,46 +622,70 @@ const PPPK_SLOTS: VaultLegalSlotTemplate[] = [
   {
     slotId: "slot-pppk-sk",
     kode_doc: "SK_PPPK",
-    nama_doc: "SK Pengangkatan & Perjanjian Kerja PPPK",
+    nama_doc: "SK Pengangkatan & Perjanjian Kerja (PK) PPPK",
     category_id: "single",
-    category_label: "Identitas & Dasar",
+    category_label: "SK & Perjanjian Kerja",
     storage_behavior: "SINGLE",
     defaultYearOrTmt: "TMT Pengangkatan PPPK",
     dasarHukum: "UU No. 20 Tahun 2023 & PP No. 49 Tahun 2018",
     jalurTerkait: "Wajib Semua PPPK",
-    placeholderNote: "Surat Keputusan Pengangkatan dan Perjanjian Kerja Pemerintah dengan Perjanjian Kerja.",
+    placeholderNote: "Surat Keputusan Pengangkatan dan Naskah Perjanjian Kerja PPPK.",
     isCoreMandatory: true,
+  },
+  {
+    slotId: "slot-pppk-kartu-asn",
+    kode_doc: "KARPEG_ASN",
+    nama_doc: "Kartu ASN Virtual (MyASN) & Penetapan NI PPPK",
+    category_id: "single",
+    category_label: "SK & Perjanjian Kerja",
+    storage_behavior: "SINGLE",
+    defaultYearOrTmt: "Aktif Selama Kontrak",
+    dasarHukum: "Peraturan BKN No. 1 Tahun 2019",
+    jalurTerkait: "Identitas Resmi PPPK",
+    placeholderNote: "Kartu Virtual ASN MyASN dan nota penetapan Nomor Induk PPPK 18 digit.",
+  },
+  {
+    slotId: "slot-pppk-hukdis",
+    kode_doc: "BEBAS_HUKDIS",
+    nama_doc: "Surat Pernyataan Kepatuhan Disiplin Kerja PPPK",
+    category_id: "single",
+    category_label: "SK & Perjanjian Kerja",
+    storage_behavior: "SINGLE",
+    defaultYearOrTmt: "Tahun Berjalan",
+    dasarHukum: "PP No. 94 Tahun 2021 & PP No. 49 Tahun 2018",
+    jalurTerkait: "Evaluasi Kontrak & KGB",
+    placeholderNote: "Pernyataan tidak sedang menjalani hukuman disiplin sebagai syarat KGB/perpanjangan PK.",
   },
   {
     slotId: "slot-pppk-perpanjangan",
     kode_doc: "SK_PERPANJANGAN_PPPK",
     nama_doc: "SK Perpanjangan Hubungan Perjanjian Kerja PPPK",
     category_id: "chrono",
-    category_label: "Kepangkatan & Gaji",
+    category_label: "Perpanjangan Kontrak & Gaji (KGB)",
     storage_behavior: "CHRONOLOGICAL",
-    defaultYearOrTmt: "Periode Perpanjangan",
+    defaultYearOrTmt: "Periode Perpanjangan PK",
     dasarHukum: "PP No. 49 Tahun 2018 & PermenPAN-RB 6/2022",
     jalurTerkait: "Evaluasi Kontrak PPPK",
-    placeholderNote: "SK evaluasi perpanjangan masa perjanjian kerja berdasarkan kinerja tahunan.",
+    placeholderNote: "SK perpanjangan masa hubungan perjanjian kerja (1–5 tahun) berdasarkan capaian kinerja.",
   },
   {
     slotId: "slot-pppk-kgb",
     kode_doc: "SK_KGB",
     nama_doc: "SK Kenaikan Gaji Berkala (KGB) PPPK",
     category_id: "chrono",
-    category_label: "Kepangkatan & Gaji",
+    category_label: "Perpanjangan Kontrak & Gaji (KGB)",
     storage_behavior: "CHRONOLOGICAL",
     defaultYearOrTmt: "TMT Gaji Berkala",
     dasarHukum: "PermenPAN-RB No. 7 Tahun 2023",
     jalurTerkait: "Kenaikan Gaji Berkala PPPK",
-    placeholderNote: "Arsip SK KGB PPPK setiap pemenuhan masa kerja golongan sesuai ketentuan.",
+    placeholderNote: "Arsip SK KGB PPPK setiap pemenuhan masa kerja kontrak dan predikat kinerja Baik.",
   },
   {
     slotId: "slot-pppk-spmt",
     kode_doc: "SPMT",
     nama_doc: "Surat Pernyataan Melaksanakan Tugas (SPMT) PPPK",
     category_id: "jabatan",
-    category_label: "Jabatan & Kompetensi",
+    category_label: "Tugas, Orientasi & Profesi",
     storage_behavior: "CHRONOLOGICAL",
     defaultYearOrTmt: "Tanggal SPMT",
     dasarHukum: "Peraturan BKN No. 1 Tahun 2019",
@@ -556,16 +694,28 @@ const PPPK_SLOTS: VaultLegalSlotTemplate[] = [
     isCoreMandatory: true,
   },
   {
+    slotId: "slot-pppk-orientasi",
+    kode_doc: "ORIENTASI_PPPK",
+    nama_doc: "Sertifikat Orientasi PPPK (MOOC / LAN)",
+    category_id: "jabatan",
+    category_label: "Tugas, Orientasi & Profesi",
+    storage_behavior: "SINGLE",
+    defaultYearOrTmt: "Tahun Orientasi",
+    dasarHukum: "Peraturan LAN No. 15 Tahun 2020",
+    jalurTerkait: "Wajib Pengembangan Kompetensi PPPK",
+    placeholderNote: "Sertifikat kelulusan pengenalan nilai, etika instansi, dan tugas ASN bagi PPPK.",
+  },
+  {
     slotId: "slot-pppk-str",
     kode_doc: "STR_PROFESI",
-    nama_doc: "STR / Sertifikat Pendidik / Izin Profesi Aktif",
+    nama_doc: "STR / SIP Nakes / Sertifikat Pendidik Aktif",
     category_id: "jabatan",
-    category_label: "Jabatan & Kompetensi",
+    category_label: "Tugas, Orientasi & Profesi",
     storage_behavior: "CHRONOLOGICAL",
     defaultYearOrTmt: "Masa Berlaku Profesi",
     dasarHukum: "UU No. 17 Tahun 2023 / UU Guru & Dosen",
     jalurTerkait: "Wajib JF Kesehatan & Pendidikan",
-    placeholderNote: "Surat Tanda Registrasi, SIP, atau Sertifikat Pendidik sesuai jabatan fungsional.",
+    placeholderNote: "Surat Tanda Registrasi, SIP, atau Sertifikat Pendidik sesuai jabatan fungsional PPPK.",
     isCoreMandatory: true,
   },
   {
@@ -573,7 +723,7 @@ const PPPK_SLOTS: VaultLegalSlotTemplate[] = [
     kode_doc: "IJAZAH_DIII",
     nama_doc: "Ijazah & Transkrip Nilai Pengangkatan PPPK",
     category_id: "pendidikan",
-    category_label: "Pendidikan & Ijazah",
+    category_label: "Ijazah & Kualifikasi",
     storage_behavior: "CHRONOLOGICAL",
     defaultYearOrTmt: "Tahun Kelulusan",
     dasarHukum: "PP No. 49 Tahun 2018",
@@ -582,28 +732,40 @@ const PPPK_SLOTS: VaultLegalSlotTemplate[] = [
     isCoreMandatory: true,
   },
   {
+    slotId: "slot-pppk-akreditasi",
+    kode_doc: "AKREDITASI_PRODI",
+    nama_doc: "Sertifikat Akreditasi Program Studi / Penyetaraan Ijazah",
+    category_id: "pendidikan",
+    category_label: "Ijazah & Kualifikasi",
+    storage_behavior: "CHRONOLOGICAL",
+    defaultYearOrTmt: "Tahun Kelulusan",
+    dasarHukum: "Peraturan BKN No. 1 Tahun 2019",
+    jalurTerkait: "Pendukung Verifikasi Kualifikasi PPPK",
+    placeholderNote: "Bukti akreditasi program studi pada saat kelulusan ijazah pengangkatan.",
+  },
+  {
     slotId: "slot-pppk-skp-2026",
     kode_doc: "SKP_TAHUNAN",
-    nama_doc: "SKP e-Kinerja PPPK Tahun 2026",
+    nama_doc: "Evaluasi Kinerja PPPK (SKP) Tahun 2026",
     category_id: "yearly",
-    category_label: "Kinerja SKP",
+    category_label: "Evaluasi Kinerja (SKP)",
     storage_behavior: "PERIODIC_YEARLY",
     defaultYearOrTmt: "2026",
     dasarHukum: "PermenPAN-RB No. 6 Tahun 2022",
-    jalurTerkait: "Evaluasi Kinerja Tahunan PPPK",
+    jalurTerkait: "Syarat KGB & Perpanjangan Kontrak PPPK",
     placeholderNote: "Penilaian SKP e-Kinerja PPPK tahun 2026 PDF ber-TTE.",
     isCoreMandatory: true,
   },
   {
     slotId: "slot-pppk-skp-2025",
     kode_doc: "SKP_TAHUNAN",
-    nama_doc: "SKP e-Kinerja PPPK Tahun 2025",
+    nama_doc: "Evaluasi Kinerja PPPK (SKP) Tahun 2025",
     category_id: "yearly",
-    category_label: "Kinerja SKP",
+    category_label: "Evaluasi Kinerja (SKP)",
     storage_behavior: "PERIODIC_YEARLY",
     defaultYearOrTmt: "2025",
     dasarHukum: "PermenPAN-RB No. 6 Tahun 2022",
-    jalurTerkait: "Evaluasi Kinerja Tahunan PPPK",
+    jalurTerkait: "Evaluasi Kinerja Kontrak PPPK",
     placeholderNote: "Penilaian SKP e-Kinerja PPPK tahun 2025 PDF ber-TTE.",
     isCoreMandatory: true,
   },
@@ -625,6 +787,11 @@ export function buildVaultSlotCatalog(statusKepegawaian?: string): VaultLegalSlo
   return [...beforeRank, ...rankSlots, ...afterSingleChrono, ...restSlots];
 }
 
+function matchesRankTokenInText(text: string, rankCode: string): boolean {
+  const escaped = rankCode.replace("/", "\\/");
+  return new RegExp(`(^|[^I])${escaped}(?=$|[^a-eA-E])`, "i").test(text);
+}
+
 /** Mencocokkan dokumen terunggah (termasuk format lama mock-data) ke slot katalog resmi. */
 export function matchVaultDocToSlot(
   doc: VaultDocumentItem,
@@ -638,10 +805,10 @@ export function matchVaultDocToSlot(
   }
   if (slot.rankCode) {
     if (doc.kode_doc === slot.kode_doc) return true;
-    // Kompatibilitas dengan mock SK_KP_TERAKHIR yang menyebut "(III/c)"
+    // Kompatibilitas dengan mock SK_KP_TERAKHIR yang menyebut "(III/c)" secara presisi tanpa tabrakan I/c atau II/c
     if (
       doc.kode_doc === "SK_KP_TERAKHIR" &&
-      doc.nama_doc.toUpperCase().includes(slot.rankCode.toUpperCase())
+      matchesRankTokenInText(doc.nama_doc, slot.rankCode)
     ) {
       return true;
     }
@@ -661,6 +828,7 @@ export interface KpRequirementSlot {
   standardRule: string;
   allowedKodeDocs: string[];
   allowedKodePrefixes?: string[];
+  matchCurrentRankOnly?: boolean;
   required: boolean;
   orGroup?: "A" | "B";
   orOptionTitle?: string;
@@ -674,14 +842,61 @@ export interface KpJalurStandardSpec {
   slots: KpRequirementSlot[];
 }
 
-const COMMON_SK_PANGKAT_SLOT: KpRequirementSlot = {
-  slotKey: "sk_pangkat",
-  label: "SK Kenaikan Pangkat Terakhir",
-  standardRule: "Standar: hanya menerima SK Kenaikan Pangkat (I/a–IV/e) atau SK PNS/CPNS dari Brankas.",
-  allowedKodeDocs: ["SK_KP_TERAKHIR", "SK_PNS", "SK_CPNS"],
-  allowedKodePrefixes: ["SK_KP_"],
-  required: true,
-};
+export interface KpStandardOptions {
+  currentRankCode?: string;
+  targetRankCode?: string;
+  isNaikJenjang?: boolean;
+}
+
+export interface KpEligibilityCheckItem {
+  id: string;
+  label: string;
+  status: "PASS" | "WARNING" | "BLOCK";
+  detail: string;
+}
+
+export interface KpEligibilityReport {
+  isEligible: boolean;
+  blockers: string[];
+  warnings: string[];
+  checks: KpEligibilityCheckItem[];
+  monthsInRank: number | null;
+  requiredMonths: number;
+  pangkatDurationText: string;
+}
+
+/** Golongan awal pengangkatan CPNS yang sah memakai SK PNS bila SK KP belum ada. */
+const INITIAL_CPNS_ENTRY_RANKS = ["I/a", "II/a", "II/c", "III/a", "III/b", "III/c"];
+
+/** Menentukan apakah perpindahan golongan Fungsional umumnya disertai naik jenjang jabatan. */
+export function isFungsionalRankJenjangChange(
+  currentRankCode?: string,
+  targetRankCode?: string,
+): boolean {
+  const pair = `${currentRankCode ?? ""}->${targetRankCode ?? ""}`;
+  return (
+    pair === "II/d->III/a" ||
+    pair === "III/b->III/c" ||
+    pair === "III/d->IV/a" ||
+    pair === "IV/c->IV/d"
+  );
+}
+
+function buildCommonSkPangkatSlot(currentRankCode?: string): KpRequirementSlot {
+  return {
+    slotKey: "sk_pangkat",
+    label: currentRankCode
+      ? `SK Kenaikan Pangkat Gol. ${currentRankCode} (Pangkat Saat Ini)`
+      : "SK Kenaikan Pangkat Terakhir",
+    standardRule: currentRankCode
+      ? `Standar anti-tabrakan: hanya menerima SK KP Gol. ${currentRankCode} (atau SK PNS bila ini KP pertama dari pangkat pengangkatan awal). SK golongan lain disaring otomatis.`
+      : "Standar: hanya menerima SK Kenaikan Pangkat atau SK PNS dari Brankas.",
+    allowedKodeDocs: ["SK_KP_TERAKHIR", "SK_PNS"],
+    allowedKodePrefixes: ["SK_KP_"],
+    matchCurrentRankOnly: true,
+    required: true,
+  };
+}
 
 const COMMON_SKP_1_SLOT: KpRequirementSlot = {
   slotKey: "skp_1",
@@ -694,23 +909,34 @@ const COMMON_SKP_1_SLOT: KpRequirementSlot = {
 const COMMON_SKP_2_SLOT: KpRequirementSlot = {
   slotKey: "skp_2",
   label: "SKP e-Kinerja Tahun Penilaian ke-2",
-  standardRule: "Standar: dokumen SKP e-Kinerja tahun pembanding (2 tahun terakhir berturut-turut).",
+  standardRule: "Standar: dokumen SKP e-Kinerja tahun pembanding (2 tahun terakhir berturut-turut, tidak boleh duplikat).",
   allowedKodeDocs: ["SKP_TAHUNAN"],
   required: true,
 };
 
 export function getKpJalurStandardSpec(
   jalur: KpJalurType,
-  isNaikJenjang = true,
+  opts: KpStandardOptions | boolean = true,
 ): KpJalurStandardSpec {
+  const {
+    currentRankCode = "",
+    targetRankCode = "",
+    isNaikJenjang = true,
+  } = typeof opts === "boolean" ? { isNaikJenjang: opts } : opts;
+
+  const skPangkatSlot = buildCommonSkPangkatSlot(currentRankCode);
+  const isCrossingToIiiA = currentRankCode === "II/d" && targetRankCode === "III/a";
+  const isCrossingToIvA = currentRankCode === "III/d" && targetRankCode === "IV/a";
+
   switch (jalur) {
     case "REGULER":
       return {
         jalur,
-        singleNote:
-          "Standar KP Reguler (PP 11/2017 & PerBKN 2/2025): melampirkan SK Pangkat Terakhir, SKP 2 tahun terakhir, serta Ijazah sesuai batas jenjang reguler.",
+        singleNote: isCrossingToIiiA
+          ? "Transisi Reguler II/d → III/a wajib menyertakan STLUD Tk. I (Ujian Dinas) kecuali memiliki ijazah S-1 yang sudah diakui."
+          : "Standar KP Reguler (PP 11/2017 & PerBKN 2/2025): melampirkan SK Pangkat Saat Ini, SKP 2 tahun terakhir, serta Ijazah sesuai batas jenjang reguler.",
         slots: [
-          COMMON_SK_PANGKAT_SLOT,
+          skPangkatSlot,
           COMMON_SKP_1_SLOT,
           COMMON_SKP_2_SLOT,
           {
@@ -722,10 +948,14 @@ export function getKpJalurStandardSpec(
           },
           {
             slotKey: "stlud_or_atasan",
-            label: "STLUD Tk. I / Surat Keterangan Atasan (Opsional)",
-            standardRule: "Khusus pindah ruang II/d → III/a (STLUD Tk. I) atau kondisi PerBKN 2/2025.",
-            allowedKodeDocs: ["STLUD_TK1", "SURAT_ATASAN"],
-            required: false,
+            label: isCrossingToIiiA
+              ? "STLUD Tingkat I (Wajib Pindah Ruang II/d → III/a)"
+              : "STLUD Tk. I / Surat Keterangan Atasan (Opsional)",
+            standardRule: isCrossingToIiiA
+              ? "Wajib untuk kenaikan pangkat pindah golongan II/d → III/a jalur Reguler."
+              : "Opsional: digunakan pada kondisi PerBKN 2/2025 bila melampaui pangkat atasan langsung.",
+            allowedKodeDocs: isCrossingToIiiA ? ["STLUD_TK1"] : ["STLUD_TK1", "SURAT_ATASAN"],
+            required: isCrossingToIiiA,
           },
         ],
       };
@@ -733,9 +963,14 @@ export function getKpJalurStandardSpec(
     case "STRUKTURAL":
       return {
         jalur,
-        orGroupTitle: "Syarat Khusus Struktural & Golongan IV/a (Pilih Salah Satu)",
+        orGroupTitle: isCrossingToIvA
+          ? "Syarat Pindah Ruang III/d → IV/a Struktural (Pilih Salah Satu)"
+          : undefined,
+        singleNote: isCrossingToIvA
+          ? undefined
+          : `Standar KP Struktural (${currentRankCode || "saat ini"} → ${targetRankCode || "berikutnya"}): mewajibkan SK Jabatan/Pelantikan/SPMT yang sah dalam jenjang Eselon. Diklatpim III/PKA atau STLUD Tk. II hanya diwajibkan saat masuk golongan IV/a.`,
         slots: [
-          COMMON_SK_PANGKAT_SLOT,
+          skPangkatSlot,
           COMMON_SKP_1_SLOT,
           COMMON_SKP_2_SLOT,
           {
@@ -745,26 +980,38 @@ export function getKpJalurStandardSpec(
             allowedKodeDocs: ["SK_JABATAN", "SP_PELANTIKAN", "SPMT"],
             required: true,
           },
-          {
-            slotKey: "struktural_opt_a",
-            label: "Sertifikat Diklatpim III / PKA / PKN",
-            standardRule: "Standar: hanya sertifikat Diklat Kepemimpinan (PKP/PKA/PKN) yang sah.",
-            allowedKodeDocs: ["DIKLATPIM_PKA"],
-            required: true,
-            orGroup: "A",
-            orOptionTitle: "Diklatpim III / PKA",
-            orOptionSub: "Dipilih langsung dari Brankas",
-          },
-          {
-            slotKey: "struktural_opt_b",
-            label: "STLUD Tingkat II atau Ijazah Magister (S-2/S-3)",
-            standardRule: "Standar: menerima STLUD Tk. II atau Ijazah S-2/S-3 pengakuan resmi.",
-            allowedKodeDocs: ["STLUD_TK2", "IJAZAH_S2", "IJAZAH_S3"],
-            required: true,
-            orGroup: "B",
-            orOptionTitle: "STLUD Tk. II atau Ijazah S-2",
-            orOptionSub: "Melengkapi SK Pelantikan Jabatan Struktural",
-          },
+          ...(isCrossingToIvA
+            ? [
+                {
+                  slotKey: "struktural_opt_a",
+                  label: "Sertifikat Diklatpim III / PKA / PKN",
+                  standardRule: "Standar: hanya sertifikat Diklat Kepemimpinan (PKP/PKA/PKN) yang sah.",
+                  allowedKodeDocs: ["DIKLATPIM_PKA"],
+                  required: true,
+                  orGroup: "A" as const,
+                  orOptionTitle: "Diklatpim III / PKA",
+                  orOptionSub: "Dipilih langsung dari Brankas",
+                },
+                {
+                  slotKey: "struktural_opt_b",
+                  label: "STLUD Tingkat II atau Ijazah Magister (S-2/S-3)",
+                  standardRule: "Standar: menerima STLUD Tk. II atau Ijazah S-2/S-3 pengakuan resmi.",
+                  allowedKodeDocs: ["STLUD_TK2", "IJAZAH_S2", "IJAZAH_S3"],
+                  required: true,
+                  orGroup: "B" as const,
+                  orOptionTitle: "STLUD Tk. II atau Ijazah S-2",
+                  orOptionSub: "Melengkapi SK Pelantikan menuju IV/a",
+                },
+              ]
+            : [
+                {
+                  slotKey: "diklatpim_opsional",
+                  label: "Sertifikat Diklat Kepemimpinan / PKP / PKA (Opsional)",
+                  standardRule: "Pendukung kompetensi struktural (belum wajib untuk pangkat non-IV/a).",
+                  allowedKodeDocs: ["DIKLATPIM_PKA"],
+                  required: false,
+                },
+              ]),
         ],
       };
 
@@ -778,13 +1025,13 @@ export function getKpJalurStandardSpec(
           ? undefined
           : "Standar KP Fungsional tetap jenjang: wajib menyertakan PAK Integrasi/Konversi yang tidak berstatus revisi.",
         slots: [
-          COMMON_SK_PANGKAT_SLOT,
+          skPangkatSlot,
           COMMON_SKP_1_SLOT,
           COMMON_SKP_2_SLOT,
           {
             slotKey: "pak_fungsional",
             label: "Penetapan Angka Kredit (PAK Integrasi / Konversi)",
-            standardRule: "Standar: wajib PAK Integrasi/Konversi atau SK Jabatan Fungsional berstatus valid.",
+            standardRule: "Standar: wajib PAK Integrasi/Konversi atau tahunan yang berstatus valid/tidak ditolak.",
             allowedKodeDocs: ["PAK_KONVERSI"],
             required: true,
           },
@@ -820,7 +1067,7 @@ export function getKpJalurStandardSpec(
         jalur,
         orGroupTitle: "Syarat Penyesuaian Ijazah (Pilih Salah Satu Jalur Pendidikan)",
         slots: [
-          COMMON_SK_PANGKAT_SLOT,
+          skPangkatSlot,
           {
             ...COMMON_SKP_1_SLOT,
             label: "SKP e-Kinerja 1 Tahun Terakhir",
@@ -828,8 +1075,14 @@ export function getKpJalurStandardSpec(
           {
             slotKey: "ijazah_pi",
             label: "Ijazah & Transkrip Nilai Lebih Tinggi",
-            standardRule: "Standar: ijazah S-1/D-IV, S-2, atau S-3 legal sesuai target penyesuaian.",
-            allowedKodeDocs: ["IJAZAH_TERAKHIR", "IJAZAH_S2", "IJAZAH_S3", "IJAZAH_SMA"],
+            standardRule:
+              targetRankCode === "III/c"
+                ? "Standar PI menuju III/c: memerlukan Ijazah Doktor (S-3) beserta transkrip resmi."
+                : "Standar: ijazah S-1/D-IV (ke III/a), S-2/Profesi (ke III/b), atau S-3 (ke III/c).",
+            allowedKodeDocs:
+              targetRankCode === "III/c"
+                ? ["IJAZAH_S3"]
+                : ["IJAZAH_TERAKHIR", "IJAZAH_S2", "IJAZAH_S3", "IJAZAH_SMA"],
             required: true,
           },
           {
@@ -847,7 +1100,7 @@ export function getKpJalurStandardSpec(
             required: true,
             orGroup: "A",
             orOptionTitle: "STL Ujian PI / Izin Belajar",
-            orOptionSub: "Untuk pegawai tugas belajar mandiri / izin belajar",
+            orOptionSub: "Untuk pegawai biaya mandiri / izin belajar",
           },
           {
             slotKey: "pi_opt_b",
@@ -867,7 +1120,7 @@ export function getKpJalurStandardSpec(
         jalur,
         orGroupTitle: "Status Tugas Belajar (Pilih Salah Satu)",
         slots: [
-          COMMON_SK_PANGKAT_SLOT,
+          skPangkatSlot,
           {
             ...COMMON_SKP_1_SLOT,
             label: "SKP e-Kinerja / Evaluasi Kinerja Terakhir",
@@ -907,7 +1160,7 @@ export function getKpJalurStandardSpec(
         jalur,
         orGroupTitle: "Jenis KP Pengabdian (Pilih Salah Satu)",
         slots: [
-          COMMON_SK_PANGKAT_SLOT,
+          skPangkatSlot,
           {
             ...COMMON_SKP_1_SLOT,
             label: "SKP e-Kinerja 1 Tahun Terakhir",
@@ -944,15 +1197,271 @@ export function getKpJalurStandardSpec(
   }
 }
 
-/** Memeriksa apakah dokumen dari Brankas memenuhi standar jenis slot persyaratan KP. */
+/**
+ * Memeriksa apakah dokumen dari Brankas memenuhi standar jenis slot persyaratan KP,
+ * termasuk filter anti-tabrakan golongan untuk SK Kenaikan Pangkat terakhir.
+ */
 export function isVaultDocAllowedForKpSlot(
   doc: VaultDocumentItem,
   slot: KpRequirementSlot,
+  currentRankCode?: string,
 ): boolean {
+  if (slot.matchCurrentRankOnly && currentRankCode) {
+    const cleanRank = currentRankCode.replace("/", "").toUpperCase();
+    const expectedCode = `SK_KP_${cleanRank}`;
+
+    if (doc.kode_doc === expectedCode) return true;
+    if (
+      doc.kode_doc === "SK_KP_TERAKHIR" &&
+      matchesRankTokenInText(doc.nama_doc, currentRankCode)
+    ) {
+      return true;
+    }
+    // SK_PNS hanya sah bila pegawai berada pada golongan awal pengangkatan CPNS
+    if (doc.kode_doc === "SK_PNS" && INITIAL_CPNS_ENTRY_RANKS.includes(currentRankCode)) {
+      return true;
+    }
+    return false;
+  }
+
   if (slot.allowedKodeDocs.includes(doc.kode_doc)) return true;
   if (slot.allowedKodePrefixes?.some((prefix) => doc.kode_doc.startsWith(prefix))) {
     return true;
   }
   return false;
+}
+
+function calcMonthsBetweenIsoAndPeriod(
+  fromIsoDate: string | null | undefined,
+  periodId: string,
+): number | null {
+  if (!fromIsoDate || !/^\d{4}-\d{2}/.test(periodId)) return null;
+  const fromDate = new Date(fromIsoDate.slice(0, 10));
+  const [yr, mo] = periodId.split("-").map(Number);
+  if (Number.isNaN(fromDate.getTime()) || !yr || !mo) return null;
+  return (yr - fromDate.getFullYear()) * 12 + (mo - 1 - fromDate.getMonth());
+}
+
+/** Menganalisis seluruh kemungkinan syarat kenaikan pangkat berdasarkan profil pegawai, TMT, periode, jabatan, dan pendidikan. */
+export function analyzeKpEligibility(params: {
+  user: EmployeeSession;
+  periodId: string;
+  jalur: KpJalurType;
+  nextRank: MasterRank;
+  currentEdu?: MasterEducationLevel;
+  maxEduRank?: MasterRank;
+  duplicateInPeriod?: KpProposalItem;
+  vaultDocs?: VaultDocumentItem[];
+}): KpEligibilityReport {
+  const {
+    user,
+    periodId,
+    jalur,
+    nextRank,
+    currentEdu,
+    maxEduRank,
+    duplicateInPeriod,
+    vaultDocs = [],
+  } = params;
+
+  const currentRankCode = user.current_rank?.kode_golongan ?? "-";
+  const monthsInRank = calcMonthsBetweenIsoAndPeriod(user.tmt_pangkat_terakhir, periodId);
+  const pangkatDurationText =
+    monthsInRank === null
+      ? "TMT pangkat belum terisi"
+      : `${Math.floor(Math.max(monthsInRank, 0) / 12)} thn ${Math.max(monthsInRank, 0) % 12} bln`;
+
+  const requiredMonths =
+    jalur === "REGULER" || jalur === "TUBEL"
+      ? 48
+      : jalur === "FUNGSIONAL"
+        ? 24
+        : 12;
+
+  const checks: KpEligibilityCheckItem[] = [];
+  const blockers: string[] = [];
+  const warnings: string[] = [];
+
+  // 1. Cek Masa Pangkat
+  if (monthsInRank === null) {
+    warnings.push("TMT Pangkat terakhir belum lengkap; pastikan tanggal TMT sudah diisi di Profil.");
+    checks.push({
+      id: "masa_pangkat",
+      label: "Masa Kerja dalam Pangkat",
+      status: "WARNING",
+      detail: "TMT pangkat belum tercatat.",
+    });
+  } else if (jalur === "TUBEL" && monthsInRank >= 12 && monthsInRank < 48) {
+    warnings.push(
+      `Masa pangkat ${pangkatDurationText}. Jika belum lulus Tugas Belajar dengan ijazah lebih tinggi, umumnya menunggu 4 tahun.`,
+    );
+    checks.push({
+      id: "masa_pangkat",
+      label: "Masa Kerja dalam Pangkat",
+      status: "WARNING",
+      detail: `${pangkatDurationText} (minimal 1 thn pasca lulus Tubel, atau 4 thn reguler).`,
+    });
+  } else if (monthsInRank < requiredMonths) {
+    const msg = `Masa pangkat di ${currentRankCode} baru ${pangkatDurationText}; jalur ${jalur} mensyaratkan minimal ${requiredMonths / 12} tahun.`;
+    blockers.push(msg);
+    checks.push({
+      id: "masa_pangkat",
+      label: "Masa Kerja dalam Pangkat",
+      status: "BLOCK",
+      detail: msg,
+    });
+  } else {
+    checks.push({
+      id: "masa_pangkat",
+      label: "Masa Kerja dalam Pangkat",
+      status: "PASS",
+      detail: `${pangkatDurationText} di ${currentRankCode} (memenuhi minimal ${requiredMonths / 12} thn).`,
+    });
+  }
+
+  // 2. Cek Pendidikan vs Batas Golongan
+  if (jalur === "REGULER") {
+    if (maxEduRank && nextRank.sort_order > maxEduRank.sort_order) {
+      const msg = `Pendidikan ${currentEdu?.kode_pendidikan ?? "-"} memiliki batas KP Reguler di ${maxEduRank.kode_golongan}. Untuk naik ke ${nextRank.kode_golongan}, gunakan jalur Fungsional, Struktural, atau Penyesuaian Ijazah.`;
+      blockers.push(msg);
+      checks.push({
+        id: "pendidikan",
+        label: "Batas Pendidikan KP Reguler",
+        status: "BLOCK",
+        detail: msg,
+      });
+    } else {
+      checks.push({
+        id: "pendidikan",
+        label: "Batas Pendidikan KP Reguler",
+        status: "PASS",
+        detail: `Pendidikan ${currentEdu?.kode_pendidikan ?? "S-1"} mendukung target ${nextRank.kode_golongan} (maks ${maxEduRank?.kode_golongan ?? "-"}).`,
+      });
+    }
+  } else if (jalur === "PI") {
+    const hasS3InVault = vaultDocs.some(
+      (d) => d.kode_doc === "IJAZAH_S3" && d.status_verifikasi !== "REJECTED",
+    );
+    if (nextRank.kode_golongan === "III/c" && currentEdu?.kode_pendidikan !== "S-3" && !hasS3InVault) {
+      const msg =
+        "Penyesuaian Ijazah ke Golongan III/c memerlukan Ijazah Doktor (S-3). Ijazah S-1 maksimal penyesuaian III/a dan S-2 maksimal III/b.";
+      blockers.push(msg);
+      checks.push({
+        id: "pendidikan",
+        label: "Kelayakan Ijazah KPPI",
+        status: "BLOCK",
+        detail: msg,
+      });
+    } else {
+      checks.push({
+        id: "pendidikan",
+        label: "Kelayakan Ijazah KPPI",
+        status: "PASS",
+        detail: `Target ${nextRank.kode_golongan} divalidasi dengan berkas ijazah lebih tinggi dari Brankas.`,
+      });
+    }
+  } else {
+    checks.push({
+      id: "pendidikan",
+      label: "Keselarasan Pendidikan",
+      status: "PASS",
+      detail: `Pendidikan ${currentEdu?.kode_pendidikan ?? "S-1"} memenuhi syarat jalur ${jalur} menuju ${nextRank.kode_golongan}.`,
+    });
+  }
+
+  // 3. Cek Kesesuaian Jenis Jabatan & Eselon
+  if (jalur === "STRUKTURAL") {
+    if (user.jenis_jabatan !== "STRUKTURAL" || user.eselon_id === 9) {
+      const msg =
+        "Jalur Struktural hanya berlaku bagi PNS yang menduduki Jabatan Struktural (memiliki Eselon & Pelantikan).";
+      blockers.push(msg);
+      checks.push({
+        id: "jabatan",
+        label: "Kesesuaian Jabatan Struktural",
+        status: "BLOCK",
+        detail: msg,
+      });
+    } else if (user.eselon?.max_rank_id && nextRank.id > user.eselon.max_rank_id) {
+      const msg = `Target golongan ${nextRank.kode_golongan} melampaui batas puncak jenjang Eselon ${user.eselon.kode_eselon}.`;
+      blockers.push(msg);
+      checks.push({
+        id: "jabatan",
+        label: "Jenjang Eselon Jabatan",
+        status: "BLOCK",
+        detail: msg,
+      });
+    } else {
+      const pelantikanMonths = calcMonthsBetweenIsoAndPeriod(user.tmt_pelantikan, periodId);
+      if (pelantikanMonths !== null && pelantikanMonths < 12) {
+        const msg = `Masa sejak pelantikan baru ${pelantikanMonths} bulan (syarat percepatan KP Struktural minimal 1 tahun dilantik).`;
+        blockers.push(msg);
+        checks.push({
+          id: "jabatan",
+          label: "Masa Pelantikan Struktural",
+          status: "BLOCK",
+          detail: msg,
+        });
+      } else {
+        checks.push({
+          id: "jabatan",
+          label: "Kesesuaian Jabatan Struktural",
+          status: "PASS",
+          detail: `Eselon ${user.eselon?.kode_eselon ?? "-"} mendukung pangkat ${nextRank.kode_golongan}.`,
+        });
+      }
+    }
+  } else if (jalur === "REGULER" && user.jenis_jabatan === "FUNGSIONAL") {
+    const warn =
+      "Status jabatan Anda saat ini adalah Fungsional. Secara regulasi BKN, pejabat Fungsional diusulkan lewat jalur Fungsional (PAK) kecuali dibebaskan sementara menjadi Pelaksana.";
+    warnings.push(warn);
+    checks.push({
+      id: "jabatan",
+      label: "Kesesuaian Jenis Jabatan",
+      status: "WARNING",
+      detail: warn,
+    });
+  } else if (jalur === "FUNGSIONAL" && user.jenis_jabatan !== "FUNGSIONAL") {
+    const warn =
+      "Profil jabatan Anda belum tercatat Fungsional. Pastikan SK Jabatan Fungsional & PAK sudah tersedia di Brankas atau perbarui Profil.";
+    warnings.push(warn);
+    checks.push({
+      id: "jabatan",
+      label: "Kesesuaian Jenis Jabatan",
+      status: "WARNING",
+      detail: warn,
+    });
+  } else {
+    checks.push({
+      id: "jabatan",
+      label: "Kesesuaian Jenis Jabatan",
+      status: "PASS",
+      detail:
+        jalur === "FUNGSIONAL" && isFungsionalRankJenjangChange(currentRankCode, nextRank.kode_golongan)
+          ? `Transisi ${currentRankCode} → ${nextRank.kode_golongan} terdeteksi sebagai naik jenjang jabatan fungsional.`
+          : `Jabatan (${user.jenis_jabatan ?? "PNS"}) sesuai untuk jalur ${jalur}.`,
+    });
+  }
+
+  // 4. Cek Duplikasi Periode
+  if (duplicateInPeriod) {
+    const msg = `Periode ini sudah memiliki usulan aktif (${duplicateInPeriod.jenis_kp} · ${duplicateInPeriod.status}).`;
+    blockers.push(msg);
+    checks.push({
+      id: "periode",
+      label: "Ketersediaan Periode",
+      status: "BLOCK",
+      detail: msg,
+    });
+  }
+
+  return {
+    isEligible: blockers.length === 0,
+    blockers,
+    warnings,
+    checks,
+    monthsInRank,
+    requiredMonths,
+    pangkatDurationText,
+  };
 }
 
