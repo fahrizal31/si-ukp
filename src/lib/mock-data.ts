@@ -95,6 +95,8 @@ export interface KpProposalItem {
   is_myasn_declared: boolean;
   is_hukdis_clear: boolean;
   is_profile_verified: boolean;
+  jalur_detail_label?: string;
+  catatan_pemohon?: string;
   documents: ProposalDocumentItem[];
 }
 
@@ -287,7 +289,7 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     key: "pns_bts",
     label: "Pegawai PNS",
     badge: "PNS",
-    pastelBg: "#ffd4db",
+    pastelBg: "#fbe57a",
     defaultRoute: "/dashboard",
     description: "Kelola arsip dokumen dan pengajuan kenaikan pangkat.",
     user: {
@@ -320,7 +322,7 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     key: "pppk_gate",
     label: "Pegawai PPPK",
     badge: "PPPK",
-    pastelBg: "#d7eff5",
+    pastelBg: "#f7f7f8",
     defaultRoute: "/dashboard",
     description: "Pengelolaan profil pegawai dan arsip dokumen di Brankas.",
     user: {
@@ -353,7 +355,7 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     key: "admin_umpeg",
     label: "Admin Umpeg OPD",
     badge: "OPD",
-    pastelBg: "#ebe1fc",
+    pastelBg: "#fff3b8",
     defaultRoute: "/umpeg",
     description: "Verifikasi berkas unit kerja dan buat Surat Pengantar OPD.",
     user: {
@@ -386,7 +388,7 @@ export const DEMO_PERSONAS: DemoPersona[] = [
     key: "superadmin",
     label: "Superadmin BKPSDM",
     badge: "BKPSDM",
-    pastelBg: "#fdebd2",
+    pastelBg: "#e6e6ea",
     defaultRoute: "/bkpsdm",
     description: "Pemeriksaan berkas lintas OPD, pembaruan SIASN, dan pengaturan sistem.",
     user: {
@@ -749,6 +751,8 @@ export const INITIAL_PROPOSALS: KpProposalItem[] = [
     periode_id: "2027-04",
     periode_label: "1 April 2027",
     jenis_kp: "FUNGSIONAL",
+    jalur_detail_label: "KP Fungsional · Tetap Jenjang (PAK)",
+    catatan_pemohon: "Mengajukan perbaikan tangkapan layar profil MyASN sesuai TMT III/c terbaru.",
     golongan_asal: "III/c",
     golongan_tujuan: "III/d",
     tmt_pangkat: "2023-04-01",
@@ -805,6 +809,8 @@ export const INITIAL_PROPOSALS: KpProposalItem[] = [
     periode_id: "2027-04",
     periode_label: "1 April 2027",
     jenis_kp: "REGULER",
+    jalur_detail_label: "KP Reguler · Pelaksana / Staf",
+    catatan_pemohon: "Masa kerja golongan III/b genap 4 tahun pada TMT 1 April 2027; SKP 2025 & 2024 terlampir.",
     golongan_asal: "III/b",
     golongan_tujuan: "III/c",
     tmt_pangkat: "2023-04-01",
@@ -856,6 +862,7 @@ export const INITIAL_PROPOSALS: KpProposalItem[] = [
     periode_id: "2027-04",
     periode_label: "1 April 2027",
     jenis_kp: "FUNGSIONAL",
+    jalur_detail_label: "KP Fungsional · Naik Jenjang Jabatan",
     golongan_asal: "II/c",
     golongan_tujuan: "II/d",
     tmt_pangkat: "2023-04-01",
@@ -940,6 +947,8 @@ export const INITIAL_PROPOSALS: KpProposalItem[] = [
     periode_id: "2027-04",
     periode_label: "1 April 2027",
     jenis_kp: "STRUKTURAL",
+    jalur_detail_label: "KP Struktural · Lintas Ruang III/d → IV/a",
+    catatan_pemohon: "Telah melampirkan Ijazah S-2 Teknik Sipil sebagai syarat pindah golongan IV/a.",
     golongan_asal: "III/d",
     golongan_tujuan: "IV/a",
     tmt_pangkat: "2023-04-01",
@@ -985,6 +994,8 @@ export const INITIAL_PROPOSALS: KpProposalItem[] = [
     periode_id: "2027-04",
     periode_label: "1 April 2027",
     jenis_kp: "FUNGSIONAL",
+    jalur_detail_label: "KP Fungsional · Tetap Jenjang (PAK)",
+    catatan_pemohon: "Mengajukan perbaikan tangkapan layar profil MyASN sesuai TMT III/c terbaru.",
     golongan_asal: "III/c",
     golongan_tujuan: "III/d",
     tmt_pangkat: "2023-04-01",

@@ -1,59 +1,75 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { Suspense, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  Home,
-  FolderOpen,
-  FilePlus2,
+  LogOut,
+  ArrowRight,
+  X,
   ClipboardCheck,
   ShieldCheck,
   Settings,
-  LogOut,
-  Bell,
-  RotateCcw,
-  ArrowRight,
-  ChevronDown,
-  GitMerge,
-  X,
 } from "lucide-react";
 import type { EmployeeSession } from "@/lib/api";
 import { useDemoSession } from "@/lib/demo-session";
 import {
-  DEMO_PERSONAS,
   ROLE_FLOWCHARTS,
   formatRoleLabel,
-  getPersonInitials,
   type FlowchartRoleKey,
-  type PersonaKey,
 } from "@/lib/mock-data";
 import { RoleFlowchart } from "@/components/RoleFlowchart";
-import { useToast } from "@/components/ToastRegion";
 
 interface AppShellProps {
   user?: EmployeeSession;
   children: React.ReactNode;
 }
 
+interface QuickHit {
+  id: string;
+  label: string;
+  sublabel: string;
+  href: string;
+}
+
+interface HeaderUtilityValue {
+  renderSearchAndBell: () => React.ReactNode;
+}
+
+const HeaderUtilityContext = createContext<HeaderUtilityValue | null>(null);
+
+export function useHeaderUtility() {
+  return useContext(HeaderUtilityContext);
+}
+
+function VaultCatSync({ onChange }: { onChange: (cat: string | null) => void }) {
+  const searchParams = useSearchParams();
+  const cat = searchParams.get("cat");
+  useEffect(() => {
+    onChange(cat);
+  }, [cat, onChange]);
+  return null;
+}
+
 export function AppShell({ user: propUser, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [activeVaultCat, setActiveVaultCat] = useState<string | null>(null);
   const {
-    ready,
     user: ctxUser,
     activePersonaKey,
-    switchPersona,
     logout,
     notifications,
-    resetDemoState,
+    vaultDocs,
     welcomeFlowOpen,
     openWelcomeFlow,
     closeWelcomeFlow,
   } = useDemoSession();
-  const { pushToast } = useToast();
   const notifDialogRef = useRef<HTMLDialogElement>(null);
   const flowDialogRef = useRef<HTMLDialogElement>(null);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
 
   const user = propUser ?? ctxUser;
 
@@ -77,358 +93,486 @@ export function AppShell({ user: propUser, children }: AppShellProps) {
     }
   }, [welcomeFlowOpen, activePersonaKey]);
 
-  // Privacy: Non-Superadmin only sees notifications addressed to them (or their OPD queue)
   const myNotifications =
     user.role === "SUPERADMIN"
       ? notifications
       : notifications.filter((n) => n.recipient_nip === user.nip);
 
-  const navItems: {
-    href: string;
-    shortLabel: string;
-    label: string;
-    icon: React.ReactNode;
-    show: boolean;
-  }[] = [
-      { href: "/dashboard", shortLabel: "Beranda", label: "Beranda", icon: <Home className="w-5 h-5" />, show: true },
-      { href: "/vault", shortLabel: "Brankas", label: "Brankas Dokumen ASN", icon: <FolderOpen className="w-5 h-5" />, show: true },
+  const isSkpRailActive = pathname === "/vault" && activeVaultCat === "yearly";
+
+  // Exact prototype rail icons & SVG strokes (stroke="#27272b" / currentColor, strokeWidth 1.8)
+  const navItems = useMemo<
+    {
+      id: string;
+      href: string;
+      label: string;
+      isActive: boolean;
+      icon: React.ReactNode;
+      show: boolean;
+    }[]
+  >(
+    () => [
       {
+        id: "home",
+        href: "/dashboard",
+        label: "Beranda",
+        isActive: pathname === "/dashboard",
+        icon: (
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <rect x="4" y="4" width="7" height="7" rx="2" />
+            <rect x="13" y="4" width="7" height="7" rx="2" />
+            <rect x="4" y="13" width="7" height="7" rx="2" />
+            <rect x="13" y="13" width="7" height="7" rx="2" />
+          </svg>
+        ),
+        show: true,
+      },
+      {
+        id: "brankas",
+        href: "/vault",
+        label: "Brankas",
+        isActive: pathname === "/vault" && !isSkpRailActive,
+        icon: (
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M3 7h6l2 2h10v10H3z" />
+          </svg>
+        ),
+        show: true,
+      },
+      {
+        id: "kp",
         href: "/kp",
-        shortLabel: "Usul KP",
-        label: "Usul Kenaikan Pangkat (Khusus PNS)",
-        icon: <FilePlus2 className="w-5 h-5" />,
+        label: "Usul KP",
+        isActive: pathname === "/kp" || pathname.startsWith("/kp/"),
+        icon: (
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M12 19V5M6 11l6-6 6 6" />
+          </svg>
+        ),
         show: user.status_kepegawaian === "PNS",
       },
       {
+        id: "umpeg",
         href: "/umpeg",
-        shortLabel: "Umpeg",
-        label: "Verifikasi Kepegawaian OPD",
-        icon: <ClipboardCheck className="w-5 h-5" />,
+        label: "Verifikasi Umpeg OPD",
+        isActive: pathname === "/umpeg",
+        icon: <ClipboardCheck className="w-[21px] h-[21px]" strokeWidth={1.8} aria-hidden="true" />,
         show: user.role === "ADMIN_UMPEG",
       },
       {
+        id: "bkpsdm",
         href: "/bkpsdm",
-        shortLabel: "BKPSDM",
-        label: "Verifikasi Kepangkatan BKPSDM",
-        icon: <ShieldCheck className="w-5 h-5" />,
+        label: "Verifikasi BKPSDM",
+        isActive: pathname === "/bkpsdm",
+        icon: <ShieldCheck className="w-[21px] h-[21px]" strokeWidth={1.8} aria-hidden="true" />,
         show: user.role === "SUPERADMIN" || user.role === "VERIFIKATOR_BKPSDM",
       },
       {
+        id: "skp",
+        href: "/vault?cat=yearly",
+        label: "SKP Tahunan",
+        isActive: isSkpRailActive,
+        icon: (
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M5 20v-6M12 20V5M19 20v-10" />
+          </svg>
+        ),
+        show: true,
+      },
+      {
+        id: "admin",
         href: "/admin",
-        shortLabel: "Admin",
-        label: "Pengaturan Sistem & Audit",
-        icon: <Settings className="w-5 h-5" />,
+        label: "Pengaturan Sistem",
+        isActive: pathname === "/admin",
+        icon: <Settings className="w-[21px] h-[21px]" strokeWidth={1.8} aria-hidden="true" />,
         show: user.role === "SUPERADMIN",
       },
+    ],
+    [pathname, isSkpRailActive, user.role, user.status_kepegawaian]
+  );
+
+  const searchHits: QuickHit[] = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q.length < 2) return [];
+
+    const menuHits: QuickHit[] = [
+      { id: "m-brankas", label: "Brankas Dokumen", sublabel: "Menu", href: "/vault" },
+      ...(user.status_kepegawaian === "PNS"
+        ? [
+            { id: "m-kp", label: "Usul Kenaikan Pangkat", sublabel: "Menu", href: "/kp" },
+            { id: "m-bts", label: "Perbaikan berkas BKN", sublabel: "Menu", href: "/kp?tab=bts" },
+          ]
+        : []),
+      ...(user.role === "ADMIN_UMPEG"
+        ? [{ id: "m-umpeg", label: "Verifikasi Umpeg OPD", sublabel: "Menu", href: "/umpeg" }]
+        : []),
+      ...(user.role === "SUPERADMIN" || user.role === "VERIFIKATOR_BKPSDM"
+        ? [{ id: "m-bkpsdm", label: "Antrean BKPSDM", sublabel: "Menu", href: "/bkpsdm" }]
+        : []),
+      { id: "m-skp", label: "SKP Tahunan", sublabel: "Menu", href: "/vault?cat=yearly" },
+      { id: "m-profil", label: "Profil Pegawai", sublabel: "Menu", href: "/onboarding" },
     ];
 
-  function handleRoleChange(key: PersonaKey) {
-    const chosen = DEMO_PERSONAS.find((p) => p.key === key) ?? DEMO_PERSONAS[0];
-    switchPersona(key);
-    pushToast(chosen.label, `Beralih ke halaman ${formatRoleLabel(chosen.user.role)}.`, "info");
-    router.push(chosen.defaultRoute);
-  }
+    const userDocs =
+      user.role === "SUPERADMIN"
+        ? vaultDocs
+        : vaultDocs.filter((d) => d.owner_nip === user.nip);
+
+    const docHits: QuickHit[] = userDocs.map((d) => ({
+      id: `doc-${d.id}`,
+      label: d.nama_doc,
+      sublabel: d.status_verifikasi === "VERIFIED_OFFICIAL" ? "Sah BKN" : d.status_verifikasi === "VERIFIED_UMPEG" ? "Terverifikasi Umpeg" : d.status_verifikasi === "REJECTED" ? "Perlu Perbaikan" : "Menunggu Verifikasi",
+      href: `/vault?q=${encodeURIComponent(d.nama_doc)}`,
+    }));
+
+    return [...menuHits, ...docHits]
+      .filter((hit) => hit.label.toLowerCase().includes(q))
+      .slice(0, 6);
+  }, [searchQuery, vaultDocs, user.role, user.nip, user.status_kepegawaian]);
 
   function handleLogout() {
     logout();
     router.push("/login");
   }
 
-  return (
-    <div className="w-full min-h-[100dvh] bg-white grid grid-cols-1 lg:grid-cols-[100px_minmax(0,1fr)] 2xl:grid-cols-[112px_minmax(0,1fr)]">
-      {/* 1. Responsive Floating Dark Pill Sidebar (Mobile Top Dock -> Desktop/iMac Sticky Rail) */}
-      <aside className="bg-white px-[max(0.875rem,env(safe-area-inset-left,0px))] pr-[max(0.875rem,env(safe-area-inset-right,0px))] pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 lg:py-5 lg:px-3 flex flex-col lg:items-center justify-between gap-3 lg:gap-4 border-b lg:border-b-0 lg:border-r border-[#f0eff5] lg:sticky lg:top-0 lg:h-[100dvh]">
-        <div className="flex items-center justify-between lg:justify-center gap-3 lg:flex-col shrink-0">
-          <div className="flex items-center gap-2.5 lg:flex-col">
-            <Link
-              href="/dashboard"
-              aria-label="Beranda SI-UKP & Brankas ASN"
-              className="w-11 h-11 lg:w-12 lg:h-12 rounded-2xl bg-[#1e1b29] text-white flex items-center justify-center shadow-md hover:scale-105 transition shrink-0"
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (searchHits.length > 0) {
+      const target = searchHits[0].href;
+      setSearchQuery("");
+      setSearchFocused(false);
+      router.push(target);
+      return;
+    }
+    if (searchQuery.trim()) {
+      router.push(`/vault?q=${encodeURIComponent(searchQuery.trim())}`);
+      setSearchQuery("");
+      setSearchFocused(false);
+    }
+  }
+
+  const headerUtilityValue = useMemo<HeaderUtilityValue>(
+    () => ({
+      renderSearchAndBell: () => (
+        <div className="flex items-center gap-3 flex-1 lg:flex-initial justify-end min-w-0">
+          <form
+            onSubmit={handleSearchSubmit}
+            role="search"
+            className="relative flex items-center gap-1.5 bg-white rounded-full p-[5px] flex-1 sm:flex-initial sm:w-[360px] lg:w-[420px] min-w-0"
+          >
+            <label htmlFor="global-search-input" className="sr-only">
+              Cari layanan atau dokumen
+            </label>
+            <input
+              id="global-search-input"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => {
+                setTimeout(() => setSearchFocused(false), 160);
+              }}
+              placeholder="Cari layanan atau dokumen"
+              className="flex-1 min-w-0 border-0 bg-transparent px-3.5 text-[14px] text-[#232327] placeholder:text-[#5e5e66] outline-none"
+            />
+            <button
+              type="submit"
+              className="min-h-[44px] px-[18px] rounded-full bg-[#232327] text-white text-[13px] font-bold hover:brightness-95 transition shrink-0"
             >
-              <svg aria-hidden="true" className="w-6 h-6" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"
-                  fill="#ffffff"
-                />
-                <circle cx="17.5" cy="7.5" r="2.5" fill="#f8cdd4" />
-                <rect x="7" y="11" width="10" height="1.8" rx="0.9" fill="#1e1b29" />
-                <rect x="7" y="14.2" width="6.5" height="1.8" rx="0.9" fill="#7b7889" />
-              </svg>
-            </Link>
-            <div className="lg:hidden">
-              <span className="font-extrabold text-sm text-[#1e1b29] block leading-tight">SI-UKP Vault</span>
-              <span className="text-[11px] text-[#575468] block leading-tight">Layanan Kenaikan Pangkat</span>
-            </div>
-          </div>
-          <span className="lg:hidden px-2.5 py-1 rounded-full bg-[#ebe1fc] text-[#1e192c] text-[11px] font-bold">
-            {formatRoleLabel(user.role)}
-          </span>
-        </div>
+              Cari
+            </button>
 
-        <nav
-          aria-label="Navigasi utama"
-          className="w-full lg:w-auto bg-[#1e1b29] text-white rounded-2xl lg:rounded-[28px] p-1.5 lg:px-2 lg:py-3 grid grid-cols-3 sm:flex sm:flex-wrap sm:justify-center lg:flex-col lg:items-center gap-1 lg:gap-1.5 lg:overflow-x-hidden lg:overflow-y-auto shadow-lg"
-        >
-          {navItems
-            .filter((item) => item.show)
-            .map((item) => {
-              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-label={item.label}
-                  title={item.label}
-                  aria-current={active ? "page" : undefined}
-                  className={
-                    active
-                      ? "w-full sm:w-16 lg:w-14 min-h-[48px] py-1.5 px-1 rounded-xl lg:rounded-2xl flex flex-col items-center justify-center gap-1 shrink-0 bg-[#f8cdd4] text-[#1e1b29] shadow-sm transition"
-                      : "w-full sm:w-16 lg:w-14 min-h-[48px] py-1.5 px-1 rounded-xl lg:rounded-2xl flex flex-col items-center justify-center gap-1 shrink-0 text-white/90 hover:text-[#f8cdd4] hover:bg-white/10 transition"
-                  }
-                >
-                  {item.icon}
-                  <span className="text-[10px] font-bold leading-none tracking-tight text-center">
-                    {item.shortLabel}
-                  </span>
-                </Link>
-              );
-            })}
-
-          <div className="hidden lg:block w-8 h-px bg-white/15 my-1" aria-hidden="true" />
+            {searchFocused && searchHits.length > 0 && (
+              <div className="absolute left-0 right-0 top-[62px] bg-white rounded-[18px] p-2 shadow-[0_18px_40px_rgba(35,35,39,0.16)] border border-[#e0e0e5] z-30">
+                {searchHits.map((hit) => (
+                  <button
+                    key={hit.id}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setSearchQuery("");
+                      setSearchFocused(false);
+                      router.push(hit.href);
+                    }}
+                    className="w-full min-h-[44px] px-3 py-1.5 rounded-xl bg-white hover:bg-[#f1f1f3] flex items-center justify-between gap-3 text-left text-[14px] text-[#232327] transition"
+                  >
+                    <strong className="truncate">{hit.label}</strong>
+                    <span className="text-[12px] text-[#5e5e66] shrink-0">{hit.sublabel}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </form>
 
           <button
             type="button"
             onClick={() => notifDialogRef.current?.showModal()}
-            aria-label={`Lihat Notifikasi (${myNotifications.length})`}
-            title="Kotak Notifikasi Anda"
-            className="w-full sm:w-16 lg:w-14 min-h-[48px] py-1.5 px-1 rounded-xl lg:rounded-2xl flex flex-col items-center justify-center gap-1 text-white/90 hover:text-[#f8cdd4] hover:bg-white/10 shrink-0 relative transition"
+            aria-label={`Notifikasi, ${myNotifications.length} pesan`}
+            title="Notifikasi"
+            className="w-12 h-12 rounded-full bg-white flex items-center justify-center text-[#232327] relative shrink-0 hover:brightness-95 transition"
           >
-            <Bell className="w-4 h-4" aria-hidden="true" />
-            <span className="text-[10px] font-bold leading-none">Notif</span>
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#232327"
+              strokeWidth="1.8"
+            >
+              <path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 20h4" />
+            </svg>
             {myNotifications.length > 0 && (
               <span
-                className="absolute top-1.5 right-3 w-2 h-2 rounded-full bg-[#f8cdd4]"
+                className="absolute top-[11px] right-[12px] w-2 h-2 rounded-full bg-[#b3341f]"
                 aria-hidden="true"
               />
             )}
           </button>
+        </div>
+      ),
+    }),
+    [searchQuery, searchFocused, searchHits, myNotifications.length]
+  );
 
+  return (
+    <HeaderUtilityContext.Provider value={headerUtilityValue}>
+      <Suspense fallback={null}>
+        <VaultCatSync onChange={setActiveVaultCat} />
+      </Suspense>
+      <div className="w-full min-h-[100dvh] bg-[#f1f1f3] text-[#232327] p-4 sm:p-6 lg:p-7 flex flex-col lg:flex-row items-start gap-5 lg:gap-6">
+        {/* 1. Rail Ikon Kiri Identik Desain Contoh (64px wide) */}
+        <aside className="w-full lg:w-16 shrink-0 flex flex-row lg:flex-col items-center justify-between lg:justify-start gap-4 lg:gap-[22px] lg:sticky lg:top-7">
           <Link
-            href="/onboarding"
-            aria-label={`Profil Saya (${user.nama_lengkap})`}
-            title={`Profil & Gatekeeper (${user.nama_lengkap})`}
-            aria-current={pathname === "/onboarding" ? "page" : undefined}
-            className={`w-full sm:w-16 lg:w-14 min-h-[48px] py-1.5 px-1 rounded-xl lg:rounded-2xl flex flex-col items-center justify-center gap-1 shrink-0 transition ${
-              pathname === "/onboarding" ? "bg-[#f8cdd4] text-[#1e1b29]" : "text-white/90 hover:bg-white/10"
-            }`}
+            href="/dashboard"
+            aria-label="SI-UKP Beranda"
+            title="SI-UKP & Brankas ASN"
+            className="w-11 h-11 flex items-center justify-center shrink-0"
           >
-            <span className="w-6 h-6 lg:w-7 lg:h-7 rounded-full bg-[#f8cdd4] text-[#1e1b29] font-extrabold text-[11px] flex items-center justify-center border border-white">
-              {getPersonInitials(user.nama_lengkap)}
-            </span>
-            <span className="text-[10px] font-bold leading-none">Profil</span>
+            <svg
+              aria-hidden="true"
+              width="44"
+              height="44"
+              viewBox="0 0 44 44"
+              fill="none"
+              stroke="#27272b"
+              strokeWidth="5"
+              strokeLinecap="round"
+            >
+              <path d="M10 30l12-9 12 9M10 21l12-9 12 9" />
+            </svg>
           </Link>
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            aria-label="Keluar Aplikasi"
-            title="Keluar Aplikasi"
-            className="w-full sm:w-16 lg:w-14 min-h-[48px] py-1.5 px-1 rounded-xl lg:rounded-2xl flex flex-col items-center justify-center gap-1 text-white/80 hover:text-[#f8cdd4] hover:bg-white/10 shrink-0 transition"
+          <nav
+            aria-label="Layanan"
+            className="bg-white rounded-full p-2 flex flex-row lg:flex-col items-center gap-2 overflow-x-auto single-row-scroll max-w-full"
           >
-            <LogOut className="w-4 h-4" aria-hidden="true" />
-            <span className="text-[10px] font-bold leading-none">Keluar</span>
-          </button>
-        </nav>
-
-        <div className="hidden lg:block text-[11px] text-[#7b7889] font-semibold">SI-UKP v2.1</div>
-      </aside>
-
-      {/* Main Content + Clean Role Preview Bar */}
-      <main className="min-w-0 flex flex-col cq-workspace">
-        <div className="bg-[#f9f9fc] border-b border-[#ecebf2] px-4 sm:px-6 lg:px-7 2xl:px-9 py-2.5">
-          <div className="wide-frame flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span className="hidden lg:inline-block px-3 py-1 rounded-full bg-[#ebe1fc] text-[#1e192c] text-[11px] font-bold">
-                {formatRoleLabel(user.role)}
-              </span>
-              <span className="text-xs sm:text-sm text-[#4b4858] truncate">
-                <strong className="text-[#1e1b29]">{ready ? user.nama_lengkap : "Memuat..."}</strong> ·{" "}
-                {user.nama_opd}
-              </span>
-            </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="rbac-persona-select" className="text-xs font-medium text-[#69657a]">
-              Lihat sebagai
-            </label>
-            <div className="relative">
-              <select
-                id="rbac-persona-select"
-                name="rbac_persona"
-                value={activePersonaKey}
-                onChange={(e) => handleRoleChange(e.target.value as PersonaKey)}
-                className="appearance-none rounded-full border border-[#dfdde8] bg-white pl-3.5 pr-8 py-1.5 text-xs font-bold text-[#1e1b29] cursor-pointer shadow-2xs"
-              >
-                {DEMO_PERSONAS.map((p) => (
-                  <option key={p.key} value={p.key}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="w-3.5 h-3.5 text-[#7b7889] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
-                aria-hidden="true"
-              />
-            </div>
+            {navItems
+              .filter((item) => item.show)
+              .map((item) => (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  aria-label={item.label}
+                  title={item.label}
+                  aria-current={item.isActive ? "page" : undefined}
+                  className={
+                    item.isActive
+                      ? "w-12 h-12 rounded-full flex items-center justify-center shrink-0 bg-[#f7d530] text-[#232327] transition"
+                      : "w-12 h-12 rounded-full flex items-center justify-center shrink-0 bg-transparent text-[#3d3d44] hover:bg-[#f1f1f3] transition"
+                  }
+                >
+                  {item.icon}
+                </Link>
+              ))}
 
             <button
               type="button"
               onClick={() => openWelcomeFlow()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f5effb] border border-[#dfc8f6] hover:bg-[#eadcf8] text-xs font-bold text-[#1e1b29] transition"
+              aria-label="Alur pengajuan"
+              title="Alur pengajuan"
+              className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 transition ${
+                welcomeFlowOpen
+                  ? "bg-[#f7d530] text-[#232327]"
+                  : "bg-transparent text-[#3d3d44] hover:bg-[#f1f1f3]"
+              }`}
             >
-              <GitMerge className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Alur Kerja</span>
+              <svg
+                aria-hidden="true"
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              >
+                <rect x="4" y="5" width="16" height="15" rx="2" />
+                <path d="M8 3v4M16 3v4M4 10h16" />
+              </svg>
             </button>
 
+            <Link
+              href="/onboarding"
+              aria-label="Profil"
+              title={`Profil · ${user.nama_lengkap}`}
+              aria-current={pathname === "/onboarding" ? "page" : undefined}
+              className={
+                pathname === "/onboarding"
+                  ? "w-12 h-12 rounded-full flex items-center justify-center shrink-0 bg-[#f7d530] text-[#232327] transition"
+                  : "w-12 h-12 rounded-full flex items-center justify-center shrink-0 bg-transparent text-[#3d3d44] hover:bg-[#f1f1f3] transition"
+              }
+            >
+              <svg
+                aria-hidden="true"
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              >
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21c1-8 15-8 16 0" />
+              </svg>
+            </Link>
+          </nav>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            aria-label="Keluar & Ganti Akun"
+            title="Keluar & Ganti Akun"
+            className="w-12 h-12 rounded-full bg-white flex items-center justify-center shrink-0 text-[#5e5e66] hover:bg-[#fbdcd5] hover:text-[#8a2413] transition"
+          >
+            <LogOut className="w-[19px] h-[19px]" strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </aside>
+
+        {/* 2. Kanvas Utama Kanan */}
+        <main className="flex-1 min-w-0 w-full cq-workspace flex flex-col">
+          {children}
+        </main>
+
+        {/* Modal Notifikasi */}
+        <dialog
+          ref={notifDialogRef}
+          aria-labelledby="dlg-notif-title"
+          className="rounded-[20px] p-0 w-[min(94dvw,500px)] bg-white shadow-2xl border border-[#e0e0e5]"
+        >
+          <div className="p-5 border-b border-[#e0e0e5] flex items-center justify-between gap-3">
+            <div>
+              <h1 id="dlg-notif-title" className="text-base font-bold text-[#232327]">
+                Notifikasi · {user.nama_lengkap}
+              </h1>
+              <p className="text-xs text-[#5e5e66]">Pesan tentang usulan dan berkas Anda</p>
+            </div>
+            <form method="dialog">
+              <button
+                type="submit"
+                className="bento-btn bg-[#27272b] text-white"
+              >
+                Tutup
+              </button>
+            </form>
+          </div>
+
+          <div className="p-5 space-y-3 max-h-[60vh] overflow-y-auto">
+            {myNotifications.length === 0 ? (
+              <div className="rounded-2xl bg-[#f7f7f8] p-6 text-center text-xs text-[#5e5e66]">
+                Belum ada notifikasi baru untuk akun Anda.
+              </div>
+            ) : (
+              myNotifications.map((n) => (
+                <div key={n.id} className="rounded-2xl bg-[#f7f7f8] border border-[#e0e0e5] p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                        n.status === "FAILED"
+                          ? "bg-[#fbdcd5] text-[#8a2413]"
+                          : "bg-[#fff3b8] text-[#6b4a00]"
+                      }`}
+                    >
+                      {n.channel} · {n.status === "FAILED" ? "Gagal Kirim" : "Terkirim"}
+                    </span>
+                    <span className="text-[11px] text-[#5e5e66] tabular-nums">{n.timestamp}</span>
+                  </div>
+                  <div className="text-[13px] font-bold text-[#232327]">{n.subject}</div>
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-[11px] text-[#5e5e66]">{n.recipient_contact}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        notifDialogRef.current?.close();
+                        router.push(n.target_route);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#232327] underline underline-offset-2"
+                    >
+                      <span>Buka Halaman</span>
+                      <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </dialog>
+
+        {/* Modal Panduan Alur Kerja */}
+        <dialog
+          ref={flowDialogRef}
+          onClose={() => {
+            if (welcomeFlowOpen) closeWelcomeFlow();
+          }}
+          aria-labelledby="dlg-flow-title"
+          className="m-auto rounded-[20px] p-0 w-[min(94dvw,1060px)] max-h-[90dvh] bg-white shadow-2xl border border-[#e0e0e5] overflow-hidden"
+        >
+          <div className="px-6 py-4 bg-white border-b border-[#e0e0e5] flex items-center justify-between gap-4">
+            <h2 id="dlg-flow-title" className="text-base font-bold text-[#232327]">
+              Alur Pengajuan · {user.nama_lengkap} ({formatRoleLabel(user.role)})
+            </h2>
             <button
               type="button"
-              onClick={() => {
-                resetDemoState();
-                pushToast("Data direset", undefined, "info");
-              }}
-              title="Kembalikan data ke kondisi awal"
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#dfdde8] hover:bg-[#f3f3f6] text-xs font-semibold text-[#1e1b29] transition"
+              onClick={() => closeWelcomeFlow()}
+              aria-label="Tutup panduan alur kerja"
+              className="w-9 h-9 rounded-full bg-[#f1f1f3] hover:bg-[#27272b] hover:text-white text-[#232327] flex items-center justify-center transition shrink-0"
             >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Reset</span>
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
-        </div>
-        </div>
 
-        <div className="flex-1 flex flex-col min-w-0">{children}</div>
-      </main>
-
-      {/* Scoped Notification Modal */}
-      <dialog
-        ref={notifDialogRef}
-        aria-labelledby="dlg-notif-title"
-        className="rounded-[24px] p-0 w-[min(94dvw,480px)] bg-white shadow-2xl border border-[#ecebf2]"
-      >
-        <div className="p-5 border-b border-[#efeff4] flex items-center justify-between">
-          <div>
-            <h1 id="dlg-notif-title" className="text-base font-extrabold text-[#1e1b29]">
-              Notifikasi untuk {user.nama_lengkap}
-            </h1>
-            <p className="text-xs text-[#7b7889]">Hanya menampilkan pemberitahuan sesuai hak akses Anda</p>
+          <div className="p-5 sm:p-6 overflow-y-auto max-h-[calc(90dvh-132px)]">
+            <RoleFlowchart
+              config={flowchartConfig}
+              variant="modal"
+              onStepNavigate={(href) => {
+                closeWelcomeFlow();
+                router.push(href);
+              }}
+            />
           </div>
-          <form method="dialog">
+
+          <div className="px-6 py-3.5 bg-[#f7f7f8] border-t border-[#e0e0e5] flex items-center justify-end gap-2.5">
             <button
-              type="submit"
-              className="px-4 py-1.5 rounded-full bg-[#1e1b29] text-white text-xs font-bold"
+              type="button"
+              onClick={() => closeWelcomeFlow()}
+              className="bento-btn bg-[#ececef] text-[#232327]"
             >
               Tutup
             </button>
-          </form>
-        </div>
-
-        <div className="p-5 space-y-3 max-h-[60vh] overflow-y-auto">
-          {myNotifications.length === 0 ? (
-            <div className="rounded-2xl bg-[#f6f6f9] p-6 text-center text-xs text-[#7b7889]">
-              Belum ada notifikasi baru untuk akun Anda.
-            </div>
-          ) : (
-            myNotifications.map((n) => (
-              <div key={n.id} className="rounded-2xl bg-[#f6f6f9] p-4 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${n.status === "FAILED"
-                      ? "bg-[#ffe6eb] text-[#6b1027]"
-                      : "bg-[#ebe1fc] text-[#1e1b29]"
-                      }`}
-                  >
-                    {n.channel} • {n.status === "FAILED" ? "Gagal Kirim" : "Terkirim"}
-                  </span>
-                  <span className="text-[11px] text-[#7b7889]">{n.timestamp}</span>
-                </div>
-                <div className="text-xs font-bold text-[#1e1b29]">{n.subject}</div>
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-[11px] text-[#7b7889]">{n.recipient_contact}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      notifDialogRef.current?.close();
-                      router.push(n.target_route);
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#1e1b29] underline underline-offset-2"
-                  >
-                    <span>Buka Halaman</span>
-                    <ArrowRight className="w-3 h-3" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </dialog>
-
-      {/* Role Workflow / Flowchart Popup Modal */}
-      <dialog
-        ref={flowDialogRef}
-        onClose={() => {
-          if (welcomeFlowOpen) closeWelcomeFlow();
-        }}
-        aria-labelledby="dlg-flow-title"
-        className="m-auto rounded-[28px] p-0 w-[min(94dvw,1060px)] max-h-[90dvh] bg-white shadow-2xl border border-[#ecebf2] overflow-hidden backdrop:bg-[#1e1b29]/45 backdrop:backdrop-blur-[2px]"
-      >
-        <div className="px-6 py-4 bg-white border-b border-[#ecebf2] flex items-center justify-between gap-4">
-          <div>
-            <h2 id="dlg-flow-title" className="text-base font-extrabold text-[#1e1b29]">
-              {user.nama_lengkap} · {formatRoleLabel(user.role)}
-            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                closeWelcomeFlow();
+                router.push(flowchartConfig.primaryCtaHref);
+              }}
+              className="bento-btn bg-[#27272b] text-white"
+            >
+              <span>{flowchartConfig.primaryCtaLabel}</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => closeWelcomeFlow()}
-            aria-label="Tutup panduan alur kerja"
-            className="w-8 h-8 rounded-full bg-[#f7f7fa] hover:bg-[#1e1b29] hover:text-white text-[#1e1b29] flex items-center justify-center transition shrink-0"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="p-5 sm:p-6 overflow-y-auto max-h-[calc(90dvh-132px)]">
-          <RoleFlowchart
-            config={flowchartConfig}
-            variant="modal"
-            onStepNavigate={(href) => {
-              closeWelcomeFlow();
-              router.push(href);
-            }}
-          />
-        </div>
-
-        <div className="px-6 py-3.5 bg-[#f9f9fc] border-t border-[#ecebf2] flex items-center justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={() => closeWelcomeFlow()}
-            className="px-4 py-2 rounded-full bg-white border border-[#dfdde8] hover:bg-[#f3f3f6] text-xs font-semibold text-[#1e1b29] transition"
-          >
-            Tutup
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              closeWelcomeFlow();
-              router.push(flowchartConfig.primaryCtaHref);
-            }}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-white text-xs font-bold transition"
-          >
-            <span>{flowchartConfig.primaryCtaLabel}</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      </dialog>
-    </div>
+        </dialog>
+      </div>
+    </HeaderUtilityContext.Provider>
   );
 }

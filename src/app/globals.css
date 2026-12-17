@@ -1,17 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --studio-bg: #191724;
-  --pill-dark: #1e1b29;
-  --blush-pink: #f8cdd4;
-  --blush-soft: #ffd4db;
-  --blush-pill: #fde7ec;
-  --peach-pastel: #fdebd2;
-  --lavender-pastel: #ebe1fc;
-  --sky-pastel: #d7eff5;
-  --aqua-pastel: #eaf6f8;
-  --canvas-soft: #f6f6f9;
-  --text-muted: #7b7889;
+  --canvas-bg: #f1f1f3;
+  --surface-card: #ffffff;
+  --surface-subtle: #f7f7f8;
+  --ink-primary: #232327;
+  --ink-strong: #27272b;
+  --ink-muted: #5e5e66;
+  --accent-yellow: #f7d530;
+  --accent-yellow-soft: #fbe57a;
+  --wait-bg: #fff3b8;
+  --wait-fg: #6b4a00;
+  --ok-bg: #e6e6ea;
+  --ok-fg: #27272b;
+  --danger-bg: #fbdcd5;
+  --danger-fg: #8a2413;
+  --danger-border: #c8503a;
+  --border-subtle: #e0e0e5;
+  --border-strong: #d6d6dc;
+  --focus-ring: #8a7300;
   --target-size: 24px;
 }
 
@@ -28,6 +35,8 @@
   }
 
   body {
+    background-color: var(--canvas-bg);
+    color: var(--ink-primary);
     line-height: 1.5;
     overflow-wrap: break-word;
   }
@@ -39,6 +48,7 @@
   h1,
   h2,
   h3 {
+    letter-spacing: -0.02em;
     text-wrap: balance;
   }
 
@@ -65,6 +75,11 @@
   }
 }
 
+/* Bantu UI numerik sejajar rapi (SI-UKP Kanvas Utama) */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Container & Grid Dinamis dari Ponsel hingga iMac 27"+ (Modern Web Guidance) */
 .cq-workspace {
   container: workspace / inline-size;
@@ -76,16 +91,16 @@
 
 .wide-frame {
   inline-size: 100%;
-  max-inline-size: min(100%, 1680px);
+  max-inline-size: min(100%, 1600px);
   margin-inline: auto;
 }
 
 .fluid-pad {
-  padding: clamp(1rem, 0.75rem + 1.3dvw, 2.25rem);
+  padding: clamp(0.75rem, 0.5rem + 1.1dvw, 1.75rem);
 }
 
 .fluid-h1 {
-  font-size: clamp(1.25rem, 1.05rem + 0.75dvw, 1.875rem);
+  font-size: clamp(1.375rem, 1.15rem + 0.75dvw, 1.75rem);
   line-height: 1.22;
 }
 
@@ -94,22 +109,71 @@
   line-height: 1.3;
 }
 
+/* Bento Kanvas Utama Tokens */
+.bento-card {
+  background-color: var(--surface-card);
+  border-radius: 20px;
+}
+
+.bento-card-yellow {
+  background-color: var(--accent-yellow);
+  color: var(--ink-primary);
+  border-radius: 20px;
+}
+
+.bento-card-dark {
+  background-color: var(--ink-primary);
+  color: #ffffff;
+  border-radius: 20px;
+}
+
+.bento-step-line {
+  background: linear-gradient(#e0e0e5, #e0e0e5) center / 100% 3px no-repeat;
+}
+
+.bento-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-block-size: 44px;
+  padding-inline: 18px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 13px;
+  transition:
+    filter 0.16s ease,
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.bento-btn:hover:not(:disabled) {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(35, 35, 39, 0.12);
+}
+
+.bento-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
 .auto-grid-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
-  gap: clamp(0.875rem, 0.7rem + 0.75cqi, 1.5rem);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: clamp(0.875rem, 0.7rem + 0.65cqi, 1.125rem);
 }
 
 .auto-grid-wide {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-  gap: clamp(1rem, 0.8rem + 0.85cqi, 1.5rem);
+  gap: clamp(0.875rem, 0.75rem + 0.7cqi, 1.125rem);
 }
 
 .auto-grid-kpi {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: clamp(0.75rem, 0.6rem + 0.55cqi, 1.125rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: clamp(0.75rem, 0.65rem + 0.5cqi, 1.125rem);
 }
 
 .split-master-detail {
@@ -128,17 +192,6 @@
   right: max(1rem, env(safe-area-inset-right, 0px));
 }
 
-.studio-backdrop {
-  background-color: #191724;
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.015) 0px,
-    rgba(255, 255, 255, 0.015) 44px,
-    transparent 44px,
-    transparent 88px
-  );
-}
-
 dialog:modal {
   overscroll-behavior: contain;
   margin: auto;
@@ -148,14 +201,14 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgba(25, 23, 36, 0.65);
+  background: rgba(35, 35, 39, 0.55);
   backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
 :where(button, a, input, select, textarea):focus-visible {
-  outline: 3px solid #e11d48;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -209,17 +262,6 @@ dialog::backdrop {
   }
 }
 
-::view-transition-group(*) {
-  animation-duration: 0.36s;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-::view-transition-old(*),
-::view-transition-new(*) {
-  animation-duration: 0.32s;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 .single-row-scroll {
   overflow-x: auto;
   scrollbar-width: none;
@@ -230,9 +272,11 @@ dialog::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .bento-btn,
   .detail-pane-reveal,
   .wide-pane-reveal {
     translate: none;
+    transform: none !important;
     transition-duration: 0.08s;
   }
 
@@ -241,11 +285,5 @@ dialog::backdrop {
     .wide-pane-reveal {
       translate: none;
     }
-  }
-
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
   }
 }

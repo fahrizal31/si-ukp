@@ -20,7 +20,7 @@ export default function HomeRedirectPage() {
   }, [ready, isLoggedIn, user.must_change_password, user.is_profile_completed, router]);
 
   return (
-    <div className="min-h-[100dvh] w-full bg-[#f6f6f9] flex items-center justify-center p-6 text-center text-sm text-[#7b7889]">
+    <div className="min-h-[100dvh] w-full bg-[#f1f1f3] flex items-center justify-center p-6 text-center text-sm text-[#5e5e66]">
       Memuat SI-UKP &amp; ASN Document Vault (Mode UI RBAC)...
     </div>
   );

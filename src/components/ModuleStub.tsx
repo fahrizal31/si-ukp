@@ -30,7 +30,7 @@ export function ModuleStub({ title, subtitle, stageLabel, description }: ModuleS
 
   if (!user) {
     return (
-      <div className="max-w-[1340px] mx-auto bg-white rounded-[28px] p-12 text-center text-sm text-[#7b7889]">
+      <div className="max-w-[1340px] mx-auto bg-white rounded-[28px] p-12 text-center text-sm text-[#5e5e66]">
         Memuat modul...
       </div>
     );
@@ -38,18 +38,18 @@ export function ModuleStub({ title, subtitle, stageLabel, description }: ModuleS
 
   return (
     <AppShell user={user}>
-      <section className="bg-[#f6f6f9] p-6 sm:p-8 flex-1 flex flex-col justify-center">
-        <div className="max-w-xl bg-white rounded-[24px] p-7 shadow-sm border border-[#ecebf2] space-y-4">
-          <span className="inline-block px-3 py-1 rounded-full bg-[#ffd4db] text-xs font-semibold text-[#1e1b29]">
+      <section className="bg-[#f1f1f3] p-6 sm:p-8 flex-1 flex flex-col justify-center">
+        <div className="max-w-xl bg-white rounded-[24px] p-7 shadow-sm border border-[#e0e0e5] space-y-4">
+          <span className="inline-block px-3 py-1 rounded-full bg-[#fbe57a] text-xs font-semibold text-[#232327]">
             {stageLabel}
           </span>
-          <h1 className="text-2xl font-bold text-[#1e1b29]">{title}</h1>
-          <p className="text-sm text-[#7b7889]">{subtitle}</p>
-          <div className="rounded-2xl bg-[#eaf6f8] p-4 text-xs text-[#246673]">{description}</div>
+          <h1 className="text-2xl font-bold text-[#232327]">{title}</h1>
+          <p className="text-sm text-[#5e5e66]">{subtitle}</p>
+          <div className="rounded-2xl bg-[#f7f7f8] p-4 text-xs text-[#27272b]">{description}</div>
           <button
             type="button"
             onClick={() => router.push("/dashboard")}
-            className="px-5 py-2.5 rounded-full bg-[#1e1b29] text-white text-xs font-semibold"
+            className="px-5 py-2.5 rounded-full bg-[#232327] text-white text-xs font-semibold"
           >
             Kembali ke Beranda
           </button>

@@ -120,51 +120,41 @@ export default function OnboardingPage() {
     <AppShell user={user}>
       <PageHeaderBar
         title="Profil Pegawai"
-        titleBadge={
-          <span
-            className={`px-3 py-1 rounded-full text-xs font-extrabold ${
-              needsCompletion ? "bg-[#fdebd2] text-[#5d4b32]" : "bg-[#d7eff5] text-[#1e1b29]"
-            }`}
-          >
-            {needsCompletion ? "Perlu Dilengkapi" : "Siap Validasi Umpeg"}
-          </span>
-        }
-        subtitle="Periksa ringkasan kepegawaian Anda, lalu klik ubah jika ingin memperbarui data atau kata sandi."
+        subtitle="Data kepegawaian Anda"
         actions={
           !editMode ? (
             <button
               type="button"
               onClick={() => runSmoothTransition(() => setEditMode(true), editFormRef)}
-              className="px-5 py-2.5 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition"
+              className="bento-btn bg-[#27272b] text-white"
             >
-              <Pencil className="w-4 h-4" aria-hidden="true" />
-              <span>{needsCompletion ? "Lengkapi Profil Sekarang" : "Ubah Data & Sandi"}</span>
+              <span>{needsCompletion ? "Lengkapi profil" : "Ubah data & sandi"}</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => runSmoothTransition(() => setEditMode(false))}
-              className="px-4 py-2 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-[#1e1b29] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition"
+              className="bento-btn bg-white border border-[#d6d6dc] text-[#232327]"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-              <span>Kembali Ringkas</span>
+              <span>Kembali</span>
             </button>
           )
         }
       />
 
       {!editMode ? (
-        <section className="bg-[#f6f6f9] fluid-pad flex-1 cq-panel">
+        <section className="flex-1 cq-panel">
           <div
             style={{ viewTransitionName: "onboarding-master-panel" }}
-            className="wide-frame space-y-5 wide-pane-reveal"
+            className="flex flex-col gap-4 wide-pane-reveal pb-6"
           >
-            {needsCompletion ? (
-              <div className="rounded-2xl bg-[#fdebd2] p-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-[#5d4b32] border border-[#e7c494]">
+            {needsCompletion && (
+              <div className="rounded-[20px] bg-[#fff3b8] p-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-[#6b4a00] border border-[#f7d530]">
                 <div className="flex items-start gap-3">
-                  <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-[#5d4b32]" aria-hidden="true" />
+                  <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-[#6b4a00]" aria-hidden="true" />
                   <div>
-                    <strong className="block text-[#1e1b29]">Data Profil Belum Lengkap</strong>
+                    <strong className="block text-[#232327]">Data Profil Belum Lengkap</strong>
                     {missingPelantikan
                       ? "Jabatan Struktural wajib mengisi TMT Pelantikan."
                       : "Lengkapi data profil dan kontak aktif sebelum mengajukan usulan."}
@@ -173,107 +163,101 @@ export default function OnboardingPage() {
                 <button
                   type="button"
                   onClick={() => runSmoothTransition(() => setEditMode(true), editFormRef)}
-                  className="px-4 py-2 rounded-full bg-[#1e1b29] text-white text-xs font-bold shrink-0"
+                  className="bento-btn bg-[#27272b] text-white shrink-0"
                 >
-                  Lengkapi Sekarang →
+                  Lengkapi sekarang
                 </button>
-              </div>
-            ) : (
-              <div className="rounded-2xl bg-[#d7eff5] p-4 flex items-start gap-3 text-xs sm:text-sm text-[#22505a]">
-                <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-[#1e1b29]" aria-hidden="true" />
-                <div>
-                  <strong className="block text-[#1e1b29]">Profil Dasar Terisi Lengkap</strong>
-                  {user.is_profile_verified
-                    ? "Profil Anda sudah diverifikasi oleh Admin Umpeg OPD."
-                    : "Data siap diperiksa saat pengajuan kenaikan pangkat."}
-                </div>
               </div>
             )}
 
-            {/* 3 Kartu Ringkasan Pastel */}
-            <div className="auto-grid-cards">
-              <div className="bg-[#ffd4db] rounded-[22px] p-5 flex flex-col items-center text-center justify-center">
-                <div className="w-14 h-14 rounded-full bg-[#1e1b29] text-white font-extrabold text-base flex items-center justify-center mb-2.5 ring-4 ring-white">
-                  {getPersonInitials(user.nama_lengkap)}
-                </div>
-                <div className="text-base font-extrabold text-[#1e1b29]">{user.nama_lengkap}</div>
-                <div className="text-xs font-semibold text-[#5d3f44] mt-0.5 tabular-nums">
-                  NIP {user.nip} · {user.status_kepegawaian}
+            {/* 4 Kartu KPI Profil (Persis template isProfil: 3 Putih + 1 Kuning #f7d530) */}
+            <div className="flex flex-wrap gap-4">
+              <div className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327]">
+                <div className="text-[13px] text-[#5e5e66]">Golongan</div>
+                <div className="flex justify-between items-baseline gap-2 mt-1.5">
+                  <strong className="text-[24px] font-bold">{selectedRank?.kode_golongan ?? "-"}</strong>
+                  <span className="text-[13px] text-[#5e5e66]">{selectedRank?.nama_pangkat ?? ""}</span>
                 </div>
               </div>
-
-              <div className="bg-[#ebe1fc] rounded-[22px] p-5 flex flex-col justify-between">
-                <div className="w-10 h-10 rounded-full bg-white text-[#1e1b29] flex items-center justify-center">
-                  <Award className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="mt-3">
-                  <div className="text-xs font-semibold text-[#4a4359]">Pangkat Saat Ini</div>
-                  <div className="text-base font-extrabold text-[#1e192c] mt-0.5">
-                    {selectedRank ? `${selectedRank.nama_pangkat} (${selectedRank.kode_golongan})` : "-"}
-                  </div>
-                  <div className="text-xs text-[#4a4359] mt-0.5">TMT {tmtPangkat || "-"}</div>
+              <div className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327]">
+                <div className="text-[13px] text-[#5e5e66]">TMT</div>
+                <strong className="block mt-1.5 text-[24px] font-bold tabular-nums">
+                  {tmtPangkat || "-"}
+                </strong>
+              </div>
+              <div className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-white text-[#232327]">
+                <div className="text-[13px] text-[#5e5e66]">Pendidikan</div>
+                <div className="flex justify-between items-baseline gap-2 mt-1.5">
+                  <strong className="text-[24px] font-bold">{selectedEdu?.kode_pendidikan ?? "-"}</strong>
+                  <span className="text-[13px] text-[#5e5e66]">Maks. {maxRankObj?.kode_golongan ?? "-"}</span>
                 </div>
               </div>
-
-              <div className="bg-[#d7eff5] rounded-[22px] p-5 flex flex-col justify-between">
-                <div className="w-10 h-10 rounded-full bg-white text-[#1e1b29] flex items-center justify-center">
-                  <GraduationCap className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="mt-3">
-                  <div className="text-xs font-semibold text-[#29555e]">Pendidikan Diakui</div>
-                  <div className="text-base font-extrabold text-[#1e1b29] mt-0.5">
-                    {selectedEdu?.kode_pendidikan ?? "-"}
-                  </div>
-                  <div className="text-xs text-[#29555e] mt-0.5">
-                    Batas reguler: {maxRankObj?.kode_golongan ?? "-"}
-                  </div>
-                </div>
+              <div className="flex-[1_1_220px] min-h-[100px] rounded-[20px] px-[22px] py-[18px] bg-[#f7d530] text-[#232327]">
+                <div className="text-[13px] text-[#232327]">Status data</div>
+                <strong className="block mt-1.5 text-[24px] font-bold">
+                  {user.is_profile_verified ? "Terverifikasi" : needsCompletion ? "Belum lengkap" : "Siap cek"}
+                </strong>
               </div>
             </div>
 
-            <div className="bg-white rounded-[24px] p-6 border border-[#ecebf2] space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f0eff5] pb-3">
-                <h2 className="text-base font-extrabold text-[#1e1b29]">Rincian Jabatan, Unit Kerja &amp; Kontak</h2>
+            {/* 3 Kartu Rincian Bersih dengan <dl> bergaris bawah tipis (Persis template isProfil) */}
+            <div className="flex flex-wrap gap-4">
+              <section className="flex-[1_1_280px] min-w-0 bg-white rounded-[20px] p-[22px] flex flex-col gap-3.5">
+                <h2 className="m-0 text-[18px] font-bold text-[#232327]">Data pegawai</h2>
+                <dl className="m-0 flex flex-col">
+                  <div className="flex justify-between gap-3 py-[11px] border-b border-[#ebebee] text-[14px]">
+                    <dt className="text-[#5e5e66]">Nama</dt>
+                    <dd className="m-0 font-bold text-right text-[#232327]">{user.nama_lengkap}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-[11px] border-b border-[#ebebee] text-[14px]">
+                    <dt className="text-[#5e5e66]">NIP</dt>
+                    <dd className="m-0 font-bold tabular-nums text-[#232327]">{user.nip}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-[11px] border-b border-[#ebebee] text-[14px]">
+                    <dt className="text-[#5e5e66]">Status</dt>
+                    <dd className="m-0 font-bold text-[#232327]">{user.status_kepegawaian}</dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section className="flex-[1_1_280px] min-w-0 bg-white rounded-[20px] p-[22px] flex flex-col gap-3.5">
+                <h2 className="m-0 text-[18px] font-bold text-[#232327]">Jabatan dan unit kerja</h2>
+                <dl className="m-0 flex flex-col">
+                  <div className="flex justify-between gap-3 py-[11px] border-b border-[#ebebee] text-[14px]">
+                    <dt className="text-[#5e5e66]">Jabatan</dt>
+                    <dd className="m-0 font-bold text-right text-[#232327]">{namaJabatan || "-"}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-[11px] border-b border-[#ebebee] text-[14px]">
+                    <dt className="text-[#5e5e66]">Jenis</dt>
+                    <dd className="m-0 font-bold text-[#232327]">
+                      {jenisJabatan}
+                      {selectedEselon && selectedEselon.kode_eselon !== "NON_ESELON"
+                        ? ` · ${selectedEselon.kode_eselon}`
+                        : ""}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-[11px] border-b border-[#ebebee] text-[14px]">
+                    <dt className="text-[#5e5e66]">Perangkat daerah</dt>
+                    <dd className="m-0 font-bold text-right text-[#232327]">{user.nama_opd}</dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section className="flex-[1_1_280px] min-w-0 bg-white rounded-[20px] p-[22px] flex flex-col justify-between gap-3.5">
+                <div className="space-y-2.5">
+                  <h2 className="m-0 text-[18px] font-bold text-[#232327]">Akun</h2>
+                  <p className="m-0 text-[14px] leading-[1.55] text-[#5e5e66]">
+                    Ubah nomor WhatsApp ({noWhatsapp || "-"}), email dinas ({email || "-"}), dan kata sandi.
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => runSmoothTransition(() => setEditMode(true), editFormRef)}
-                  className="text-xs sm:text-sm font-extrabold text-[#1e1b29] hover:underline underline-offset-4 inline-flex items-center gap-1"
+                  className="bento-btn bg-[#27272b] text-white"
                 >
-                  <span>Ubah Data Profil</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  Ubah data &amp; sandi
                 </button>
-              </div>
-
-              <div className="auto-grid-cards text-xs sm:text-sm">
-                <div className="rounded-2xl bg-[#f6f6f9] p-4">
-                  <span className="text-xs text-[#575468] block">Perangkat Daerah</span>
-                  <strong className="text-[#1e1b29] mt-0.5 block">{user.nama_opd}</strong>
-                </div>
-                <div className="rounded-2xl bg-[#f6f6f9] p-4">
-                  <span className="text-xs text-[#575468] block">Sub Unit Kerja</span>
-                  <strong className="text-[#1e1b29] mt-0.5 block">{user.sub_unit_kerja ?? "-"}</strong>
-                </div>
-                <div className="rounded-2xl bg-[#f6f6f9] p-4">
-                  <span className="text-xs text-[#575468] block">Jabatan ({jenisJabatan})</span>
-                  <strong className="text-[#1e1b29] mt-0.5 block">{namaJabatan || "-"}</strong>
-                </div>
-                <div className="rounded-2xl bg-[#f6f6f9] p-4">
-                  <span className="text-xs text-[#575468] block">Eselon</span>
-                  <strong className="text-[#1e1b29] mt-0.5 block">
-                    {selectedEselon?.kode_eselon === "NON_ESELON"
-                      ? "Non-Eselon"
-                      : `${selectedEselon?.kode_eselon ?? "-"} — ${selectedEselon?.nama_eselon ?? ""}`}
-                  </strong>
-                </div>
-                <div className="rounded-2xl bg-[#f6f6f9] p-4">
-                  <span className="text-xs text-[#575468] block">Nomor WhatsApp</span>
-                  <strong className="text-[#1e1b29] mt-0.5 block tabular-nums">{noWhatsapp || "-"}</strong>
-                </div>
-                <div className="rounded-2xl bg-[#f6f6f9] p-4">
-                  <span className="text-xs text-[#575468] block">Email Dinas</span>
-                  <strong className="text-[#1e1b29] mt-0.5 block break-all">{email || "-"}</strong>
-                </div>
-              </div>
+              </section>
             </div>
           </div>
         </section>
@@ -282,23 +266,23 @@ export default function OnboardingPage() {
           {/* Kolom Kiri Ringkas (Transisi dari tampilan lebar) */}
           <aside
             style={{ viewTransitionName: "onboarding-master-panel" }}
-            className="bg-white p-5 sm:p-6 border-b xl:border-b-0 xl:border-r border-[#ecebf2] space-y-5"
+            className="bg-white p-5 sm:p-6 border-b xl:border-b-0 xl:border-r border-[#e0e0e5] space-y-5"
           >
             <button
               type="button"
               onClick={() => runSmoothTransition(() => setEditMode(false))}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs font-bold text-[#1e1b29]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#f1f1f3] hover:bg-[#e0e0e5] text-xs font-bold text-[#232327]"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Kembali Ringkas</span>
             </button>
 
-            <div className="bg-[#ffd4db] rounded-2xl p-5 text-center space-y-1.5">
-              <div className="w-12 h-12 rounded-full bg-[#1e1b29] text-white font-extrabold text-sm flex items-center justify-center mx-auto ring-4 ring-white">
+            <div className="bg-[#fbe57a] rounded-2xl p-5 text-center space-y-1.5">
+              <div className="w-12 h-12 rounded-full bg-[#232327] text-white font-extrabold text-sm flex items-center justify-center mx-auto ring-4 ring-white">
                 {getPersonInitials(user.nama_lengkap)}
               </div>
-              <div className="text-sm font-extrabold text-[#1e1b29] pt-1">{user.nama_lengkap}</div>
-              <div className="text-[11px] font-semibold text-[#5d3f44] tabular-nums">
+              <div className="text-sm font-extrabold text-[#232327] pt-1">{user.nama_lengkap}</div>
+              <div className="text-[11px] font-semibold text-[#6b4a00] tabular-nums">
                 NIP {user.nip} · {user.status_kepegawaian}
               </div>
             </div>
@@ -306,15 +290,15 @@ export default function OnboardingPage() {
             {error && (
               <div
                 role="alert"
-                className="rounded-2xl bg-[#ffe6eb] border border-[#f5b4c1] p-3.5 text-xs font-semibold text-[#6b1027]"
+                className="rounded-2xl bg-[#fbdcd5] border border-[#c8503a] p-3.5 text-xs font-semibold text-[#8a2413]"
               >
                 {error}
               </div>
             )}
 
-            <fieldset className="rounded-2xl bg-[#f6f6f9] p-4 space-y-3.5 border-0 m-0">
+            <fieldset className="rounded-2xl bg-[#f1f1f3] p-4 space-y-3.5 border-0 m-0">
               <legend className="sr-only">Kontak dan Kata Sandi</legend>
-              <h2 className="text-sm font-extrabold text-[#1e1b29]">Kontak &amp; Sandi</h2>
+              <h2 className="text-sm font-extrabold text-[#232327]">Kontak &amp; Sandi</h2>
 
               <input
                 type="text"
@@ -328,7 +312,7 @@ export default function OnboardingPage() {
               />
 
               <div>
-                <label htmlFor="wa-input" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                <label htmlFor="wa-input" className="block text-xs font-bold text-[#232327] mb-1">
                   Nomor WhatsApp
                 </label>
                 <input
@@ -340,12 +324,12 @@ export default function OnboardingPage() {
                   value={noWhatsapp}
                   onChange={(e) => setNoWhatsapp(e.target.value)}
                   placeholder="0812xxxxxxxx"
-                  className="w-full rounded-xl border border-[#dfdde8] bg-white px-3.5 py-2 text-xs font-medium"
+                  className="w-full rounded-xl border border-[#d6d6dc] bg-white px-3.5 py-2 text-xs font-medium"
                 />
               </div>
 
               <div>
-                <label htmlFor="email-input" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                <label htmlFor="email-input" className="block text-xs font-bold text-[#232327] mb-1">
                   Email
                 </label>
                 <input
@@ -357,13 +341,13 @@ export default function OnboardingPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="nama@pemda.go.id"
-                  className="w-full rounded-xl border border-[#dfdde8] bg-white px-3.5 py-2 text-xs font-medium"
+                  className="w-full rounded-xl border border-[#d6d6dc] bg-white px-3.5 py-2 text-xs font-medium"
                 />
               </div>
 
-              <div className="pt-2 border-t border-[#e5e4ec] space-y-3">
+              <div className="pt-2 border-t border-[#d6d6dc] space-y-3">
                 <div>
-                  <label htmlFor="new-pwd" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                  <label htmlFor="new-pwd" className="block text-xs font-bold text-[#232327] mb-1">
                     Kata Sandi Baru (Opsional)
                   </label>
                   <div className="relative">
@@ -375,20 +359,20 @@ export default function OnboardingPage() {
                       placeholder="Kosongkan jika tidak diganti"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      className="w-full rounded-xl border border-[#dfdde8] bg-white px-3.5 py-2 pr-10 text-xs"
+                      className="w-full rounded-xl border border-[#d6d6dc] bg-white px-3.5 py-2 pr-10 text-xs"
                     />
                     <button
                       type="button"
                       aria-pressed={showPwd}
                       aria-label={showPwd ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                       onClick={() => setShowPwd((v) => !v)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#575468] hover:text-[#1e1b29] p-1"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5e5e66] hover:text-[#232327] p-1"
                     >
                       {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
                   {newPassword.length > 0 && (
-                    <p className="mt-1 text-[11px] text-[#575468]">
+                    <p className="mt-1 text-[11px] text-[#5e5e66]">
                       {hasMinLength && hasLetterAndNumber
                         ? "Kombinasi sandi sudah memenuhi syarat."
                         : "Minimal 8 karakter dengan kombinasi huruf & angka."}
@@ -397,7 +381,7 @@ export default function OnboardingPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="conf-pwd" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                  <label htmlFor="conf-pwd" className="block text-xs font-bold text-[#232327] mb-1">
                     Ulangi Kata Sandi Baru
                   </label>
                   <input
@@ -408,7 +392,7 @@ export default function OnboardingPage() {
                     placeholder="Ulangi kata sandi baru"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full rounded-xl border border-[#dfdde8] bg-white px-3.5 py-2 text-xs"
+                    className="w-full rounded-xl border border-[#d6d6dc] bg-white px-3.5 py-2 text-xs"
                   />
                 </div>
               </div>
@@ -419,27 +403,27 @@ export default function OnboardingPage() {
           <section
             ref={editFormRef}
             tabIndex={-1}
-            className="bg-[#f6f6f9] fluid-pad flex flex-col gap-5 detail-pane-reveal focus:outline-none cq-panel"
+            className="bg-[#f1f1f3] fluid-pad flex flex-col gap-5 detail-pane-reveal focus:outline-none cq-panel"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xl font-extrabold text-[#1e1b29]">Ubah Data Kepegawaian</h2>
+              <h2 className="text-xl font-extrabold text-[#232327]">Ubah Data Kepegawaian</h2>
               <span
                 className={`px-3.5 py-1 rounded-full text-xs font-bold ${
-                  needsCompletion ? "bg-[#fdebd2] text-[#5d4b32]" : "bg-[#d7eff5] text-[#1e1b29]"
+                  needsCompletion ? "bg-[#fff3b8] text-[#6b4a00]" : "bg-[#e6e6ea] text-[#232327]"
                 }`}
               >
                 {needsCompletion ? "Perlu Dilengkapi" : "Siap Validasi Umpeg"}
               </span>
             </div>
 
-            <div className="bg-white rounded-[22px] p-6 border border-[#ecebf2] space-y-5">
-              <h3 className="text-sm font-extrabold text-[#1e1b29] border-b border-[#f0eff5] pb-3">
+            <div className="bg-white rounded-[22px] p-6 border border-[#e0e0e5] space-y-5">
+              <h3 className="text-sm font-extrabold text-[#232327] border-b border-[#f0eff5] pb-3">
                 Jabatan &amp; Unit Kerja
               </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="onb-opd" className="block text-xs font-bold text-[#575468] mb-1">
+                  <label htmlFor="onb-opd" className="block text-xs font-bold text-[#5e5e66] mb-1">
                     Perangkat Daerah
                   </label>
                   <input
@@ -448,11 +432,11 @@ export default function OnboardingPage() {
                     type="text"
                     readOnly
                     value={user.nama_opd}
-                    className="w-full rounded-xl border border-[#e5e4ec] bg-[#f6f6f9] px-3.5 py-2 text-xs font-semibold text-[#1e1b29] cursor-not-allowed"
+                    className="w-full rounded-xl border border-[#d6d6dc] bg-[#f1f1f3] px-3.5 py-2 text-xs font-semibold text-[#232327] cursor-not-allowed"
                   />
                 </div>
                 <div>
-                  <label htmlFor="onb-sub" className="block text-xs font-bold text-[#575468] mb-1">
+                  <label htmlFor="onb-sub" className="block text-xs font-bold text-[#5e5e66] mb-1">
                     Sub Unit Kerja
                   </label>
                   <input
@@ -461,12 +445,12 @@ export default function OnboardingPage() {
                     type="text"
                     readOnly
                     value={user.sub_unit_kerja ?? "-"}
-                    className="w-full rounded-xl border border-[#e5e4ec] bg-[#f6f6f9] px-3.5 py-2 text-xs font-semibold text-[#1e1b29] cursor-not-allowed"
+                    className="w-full rounded-xl border border-[#d6d6dc] bg-[#f1f1f3] px-3.5 py-2 text-xs font-semibold text-[#232327] cursor-not-allowed"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="rank-sel" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                  <label htmlFor="rank-sel" className="block text-xs font-bold text-[#232327] mb-1">
                     Pangkat / Golongan
                   </label>
                   <div className="relative">
@@ -475,7 +459,7 @@ export default function OnboardingPage() {
                       name="current_rank"
                       value={currentRankId}
                       onChange={(e) => setCurrentRankId(Number(e.target.value))}
-                      className="w-full appearance-none rounded-xl border border-[#dfdde8] bg-white pl-3.5 pr-9 py-2 text-xs font-medium text-[#1e1b29]"
+                      className="w-full appearance-none rounded-xl border border-[#d6d6dc] bg-white pl-3.5 pr-9 py-2 text-xs font-medium text-[#232327]"
                     >
                       {MASTER_RANKS.map((r) => (
                         <option key={r.id} value={r.id}>
@@ -484,14 +468,14 @@ export default function OnboardingPage() {
                       ))}
                     </select>
                     <ChevronDown
-                      className="w-4 h-4 text-[#575468] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+                      className="w-4 h-4 text-[#5e5e66] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
                       aria-hidden="true"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="tmt-pangkat" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                  <label htmlFor="tmt-pangkat" className="block text-xs font-bold text-[#232327] mb-1">
                     TMT Pangkat Terakhir
                   </label>
                   <input
@@ -500,12 +484,12 @@ export default function OnboardingPage() {
                     type="date"
                     value={tmtPangkat}
                     onChange={(e) => setTmtPangkat(e.target.value)}
-                    className="w-full rounded-xl border border-[#dfdde8] bg-white px-3.5 py-2 text-xs font-medium"
+                    className="w-full rounded-xl border border-[#d6d6dc] bg-white px-3.5 py-2 text-xs font-medium"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="jenis-jab" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                  <label htmlFor="jenis-jab" className="block text-xs font-bold text-[#232327] mb-1">
                     Jenis Jabatan
                   </label>
                   <div className="relative">
@@ -516,21 +500,21 @@ export default function OnboardingPage() {
                       onChange={(e) =>
                         setJenisJabatan(e.target.value as "PELAKSANA" | "FUNGSIONAL" | "STRUKTURAL")
                       }
-                      className="w-full appearance-none rounded-xl border border-[#dfdde8] bg-white pl-3.5 pr-9 py-2 text-xs font-medium"
+                      className="w-full appearance-none rounded-xl border border-[#d6d6dc] bg-white pl-3.5 pr-9 py-2 text-xs font-medium"
                     >
                       <option value="STRUKTURAL">Struktural</option>
                       <option value="FUNGSIONAL">Fungsional</option>
                       <option value="PELAKSANA">Pelaksana</option>
                     </select>
                     <ChevronDown
-                      className="w-4 h-4 text-[#575468] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+                      className="w-4 h-4 text-[#5e5e66] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
                       aria-hidden="true"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="nama-jab" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                  <label htmlFor="nama-jab" className="block text-xs font-bold text-[#232327] mb-1">
                     Nama Jabatan
                   </label>
                   <input
@@ -540,12 +524,12 @@ export default function OnboardingPage() {
                     required
                     value={namaJabatan}
                     onChange={(e) => setNamaJabatan(e.target.value)}
-                    className="w-full rounded-xl border border-[#dfdde8] bg-white px-3.5 py-2 text-xs font-medium"
+                    className="w-full rounded-xl border border-[#d6d6dc] bg-white px-3.5 py-2 text-xs font-medium"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="eselon-sel" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                  <label htmlFor="eselon-sel" className="block text-xs font-bold text-[#232327] mb-1">
                     Eselon
                   </label>
                   <div className="relative">
@@ -554,7 +538,7 @@ export default function OnboardingPage() {
                       name="eselon"
                       value={eselonId}
                       onChange={(e) => setEselonId(e.target.value)}
-                      className="w-full appearance-none rounded-xl border border-[#dfdde8] bg-white pl-3.5 pr-9 py-2 text-xs font-medium"
+                      className="w-full appearance-none rounded-xl border border-[#d6d6dc] bg-white pl-3.5 pr-9 py-2 text-xs font-medium"
                     >
                       {MASTER_ESELONS.map((es) => (
                         <option key={es.id} value={es.id}>
@@ -563,14 +547,14 @@ export default function OnboardingPage() {
                       ))}
                     </select>
                     <ChevronDown
-                      className="w-4 h-4 text-[#575468] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+                      className="w-4 h-4 text-[#5e5e66] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
                       aria-hidden="true"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="edu-sel" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                  <label htmlFor="edu-sel" className="block text-xs font-bold text-[#232327] mb-1">
                     Pendidikan Diakui
                   </label>
                   <div className="relative">
@@ -579,7 +563,7 @@ export default function OnboardingPage() {
                       name="education_level"
                       value={eduId}
                       onChange={(e) => setEduId(Number(e.target.value))}
-                      className="w-full appearance-none rounded-xl border border-[#dfdde8] bg-white pl-3.5 pr-9 py-2 text-xs font-medium"
+                      className="w-full appearance-none rounded-xl border border-[#d6d6dc] bg-white pl-3.5 pr-9 py-2 text-xs font-medium"
                     >
                       {MASTER_EDUCATION_LEVELS.map((ed) => (
                         <option key={ed.id} value={ed.id}>
@@ -588,14 +572,14 @@ export default function OnboardingPage() {
                       ))}
                     </select>
                     <ChevronDown
-                      className="w-4 h-4 text-[#575468] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+                      className="w-4 h-4 text-[#5e5e66] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
                       aria-hidden="true"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="tmt-jab" className="block text-xs font-bold text-[#1e1b29] mb-1">
+                  <label htmlFor="tmt-jab" className="block text-xs font-bold text-[#232327] mb-1">
                     TMT Jabatan
                   </label>
                   <input
@@ -604,18 +588,18 @@ export default function OnboardingPage() {
                     type="date"
                     value={tmtJabatan}
                     onChange={(e) => setTmtJabatan(e.target.value)}
-                    className="w-full rounded-xl border border-[#dfdde8] bg-white px-3.5 py-2 text-xs font-medium"
+                    className="w-full rounded-xl border border-[#d6d6dc] bg-white px-3.5 py-2 text-xs font-medium"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="tmt-pelantikan"
-                    className="flex items-center justify-between text-xs font-bold text-[#1e1b29] mb-1"
+                    className="flex items-center justify-between text-xs font-bold text-[#232327] mb-1"
                   >
                     <span>TMT Pelantikan</span>
                     {jenisJabatan === "STRUKTURAL" && (
-                      <span className="text-[11px] font-bold text-[#93000a]">Wajib</span>
+                      <span className="text-[11px] font-bold text-[#8a2413]">Wajib</span>
                     )}
                   </label>
                   <input
@@ -627,15 +611,15 @@ export default function OnboardingPage() {
                     onChange={(e) => setTmtPelantikan(e.target.value)}
                     className={`w-full rounded-xl px-3.5 py-2 text-xs font-medium ${
                       missingPelantikan
-                        ? "border-2 border-[#e11d48] bg-[#ffe6eb]/40"
-                        : "border border-[#dfdde8] bg-white"
+                        ? "border-2 border-[#c8503a] bg-[#fbdcd5]/40"
+                        : "border border-[#d6d6dc] bg-white"
                     }`}
                   />
                 </div>
               </div>
 
               <div className="pt-4 border-t border-[#f0eff5] flex flex-wrap items-center justify-between gap-3">
-                <span className="text-xs font-medium text-[#575468]">
+                <span className="text-xs font-medium text-[#5e5e66]">
                   {user.is_profile_verified && !needsCompletion
                     ? "Status: Terverifikasi Umpeg"
                     : "Status: Menunggu verifikasi Umpeg"}
@@ -645,13 +629,13 @@ export default function OnboardingPage() {
                   <button
                     type="button"
                     onClick={() => runSmoothTransition(() => setEditMode(false))}
-                    className="bg-[#f6f6f9] hover:bg-[#ecebf2] text-[#1e1b29] font-bold text-xs py-2.5 px-5 rounded-full transition"
+                    className="bg-[#f1f1f3] hover:bg-[#e0e0e5] text-[#232327] font-bold text-xs py-2.5 px-5 rounded-full transition"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
-                    className="bg-[#1e1b29] hover:bg-[#312d42] text-white font-bold text-xs py-2.5 px-6 rounded-full inline-flex items-center gap-2 transition"
+                    className="bg-[#232327] hover:bg-[#27272b] text-white font-bold text-xs py-2.5 px-6 rounded-full inline-flex items-center gap-2 transition"
                   >
                     <span>Simpan &amp; Lanjutkan</span>
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

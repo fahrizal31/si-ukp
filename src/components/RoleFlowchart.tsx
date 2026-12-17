@@ -20,34 +20,34 @@ import type { FlowchartTone, RoleFlowchartConfig } from "@/lib/mock-data";
 
 const TONE_CLASSES: Record<FlowchartTone, { card: string; badge: string; chip: string }> = {
   blush: {
-    card: "bg-[#f9dce2]/65 border-[#efbcc7]",
-    badge: "bg-[#1e1b29] text-white",
-    chip: "bg-white/90 text-[#6b1027]",
+    card: "bg-[#f7d530]/20 border-[#f7d530]",
+    badge: "bg-[#27272b] text-white",
+    chip: "bg-white text-[#232327]",
   },
   lavender: {
-    card: "bg-[#eadcf8]/70 border-[#d8c4f3]",
-    badge: "bg-[#1e1b29] text-white",
-    chip: "bg-white/90 text-[#3c2d5c]",
+    card: "bg-white border-[#e0e0e5]",
+    badge: "bg-[#27272b] text-white",
+    chip: "bg-[#f1f1f3] text-[#232327]",
   },
   sky: {
-    card: "bg-[#eaf6f8] border-[#c5e4ec]",
-    badge: "bg-[#1e1b29] text-white",
-    chip: "bg-white/90 text-[#1e4c57]",
+    card: "bg-[#f7f7f8] border-[#e0e0e5]",
+    badge: "bg-[#27272b] text-white",
+    chip: "bg-white text-[#232327]",
   },
   peach: {
-    card: "bg-[#fdebd2]/85 border-[#f2d2a4]",
-    badge: "bg-[#1e1b29] text-white",
-    chip: "bg-white/90 text-[#5d4b32]",
+    card: "bg-[#fff3b8]/65 border-[#f7d530]/60",
+    badge: "bg-[#27272b] text-white",
+    chip: "bg-white text-[#6b4a00]",
   },
   mint: {
-    card: "bg-[#e3f5e6]/85 border-[#bfe2c6]",
-    badge: "bg-[#1e1b29] text-white",
-    chip: "bg-white/90 text-[#1c5439]",
+    card: "bg-[#e6e6ea]/65 border-[#d6d6dc]",
+    badge: "bg-[#27272b] text-white",
+    chip: "bg-white text-[#27272b]",
   },
   sand: {
-    card: "bg-[#f4f3f8] border-[#dcd9ea]",
-    badge: "bg-[#1e1b29] text-white",
-    chip: "bg-white/90 text-[#1e1b29]",
+    card: "bg-[#fbe57a]/35 border-[#f7d530]/50",
+    badge: "bg-[#27272b] text-white",
+    chip: "bg-white text-[#232327]",
   },
 };
 

@@ -88,10 +88,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((toast) => {
           const palette =
             toast.tone === "warning"
-              ? "bg-[#ffe6eb] border-[#f2b8c4] text-[#6b1027]"
+              ? "bg-[#fbdcd5] border-[#f2b8c4] text-[#8a2413]"
               : toast.tone === "info"
-                ? "bg-white border-[#dfdde8] text-[#1e1b29]"
-                : "bg-[#1e1b29] border-[#312d42] text-white";
+                ? "bg-white border-[#d6d6dc] text-[#232327]"
+                : "bg-[#232327] border-[#27272b] text-white";
 
           return (
             <div

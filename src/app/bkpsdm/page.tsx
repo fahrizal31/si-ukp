@@ -21,8 +21,10 @@ import { AppShell } from "@/components/AppShell";
 import { PageHeaderBar } from "@/components/PageHeaderBar";
 import { RbacGuard } from "@/components/RbacGuard";
 import { PdfPreviewMock } from "@/components/PdfPreviewMock";
+import { ProposalIntentSummaryCard } from "@/components/ProposalIntentSummaryCard";
 import { useDemoSession } from "@/lib/demo-session";
 import { formatProposalStatus, type KpProposalItem, type SuratPengantarItem } from "@/lib/mock-data";
+import { formatKpIntentSummary } from "@/lib/vault-legal-catalog";
 import { runSmoothTransition } from "@/lib/view-transition";
 import { useToast } from "@/components/ToastRegion";
 
@@ -183,7 +185,7 @@ export default function BkpsdmWorkspacePage() {
     <AppShell user={user}>
       <PageHeaderBar
         title="Antrean BKPSDM"
-        subtitle={`${opdGroups.length} OPD · ${bkpsdmTickets.length} pengusul aktif · Klik pegawai pada kartu OPD untuk memeriksa detail di samping.`}
+        subtitle={`${opdGroups.length} OPD · ${bkpsdmTickets.length} usulan aktif lintas perangkat daerah`}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative">
@@ -195,7 +197,7 @@ export default function BkpsdmWorkspacePage() {
                 name="opd_filter"
                 value={opdFilter}
                 onChange={(e) => setOpdFilter(e.target.value)}
-                className="appearance-none pl-4 pr-9 py-2 rounded-full bg-[#f6f6f9] border border-[#dfdde8] text-xs sm:text-sm font-bold text-[#1e1b29]"
+                className="appearance-none pl-4 pr-9 py-2 rounded-full bg-[#f1f1f3] border border-[#d6d6dc] text-xs sm:text-sm font-bold text-[#232327]"
               >
                 <option value="all">Semua OPD</option>
                 {opdOptions.map(([id, nama]) => (
@@ -205,7 +207,7 @@ export default function BkpsdmWorkspacePage() {
                 ))}
               </select>
               <ChevronDown
-                className="w-3.5 h-3.5 text-[#575468] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+                className="w-3.5 h-3.5 text-[#5e5e66] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
                 aria-hidden="true"
               />
             </div>
@@ -219,7 +221,7 @@ export default function BkpsdmWorkspacePage() {
                 name="status_filter"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="appearance-none pl-4 pr-9 py-2 rounded-full bg-[#ebe1fc] text-xs sm:text-sm font-bold text-[#1e192c]"
+                className="appearance-none pl-4 pr-9 py-2 rounded-full bg-[#fff3b8] text-xs sm:text-sm font-bold text-[#232327]"
               >
                 <option value="all">Semua Status</option>
                 <option value="BTS_BKN">Perbaikan BTS</option>
@@ -228,7 +230,7 @@ export default function BkpsdmWorkspacePage() {
                 <option value="SK_TERBIT">SK Terbit</option>
               </select>
               <ChevronDown
-                className="w-3.5 h-3.5 text-[#4a4359] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+                className="w-3.5 h-3.5 text-[#5e5e66] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
                 aria-hidden="true"
               />
             </div>
@@ -237,7 +239,7 @@ export default function BkpsdmWorkspacePage() {
               <button
                 type="button"
                 onClick={() => router.push("/admin")}
-                className="px-4 py-2 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition"
+                className="px-4 py-2 rounded-full bg-[#232327] hover:bg-[#27272b] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition"
               >
                 <Settings className="w-4 h-4" aria-hidden="true" />
                 <span>Pengaturan</span>
@@ -248,13 +250,13 @@ export default function BkpsdmWorkspacePage() {
       />
 
       {!activeTicket ? (
-        <section className="bg-[#f6f6f9] fluid-pad flex-1 cq-panel">
+        <section className="bg-[#f1f1f3] fluid-pad flex-1 cq-panel">
           <div
             style={{ viewTransitionName: "bkpsdm-master-panel" }}
             className="wide-frame wide-pane-reveal"
           >
             {opdGroups.length === 0 ? (
-              <div className="bg-white rounded-[24px] p-10 text-center text-sm text-[#575468] border border-[#ecebf2]">
+              <div className="bg-white rounded-[24px] p-10 text-center text-sm text-[#5e5e66] border border-[#e0e0e5]">
                 Belum ada surat pengantar OPD yang sesuai dengan filter.
               </div>
             ) : (
@@ -262,31 +264,31 @@ export default function BkpsdmWorkspacePage() {
                 {opdGroups.map((group) => (
                   <article
                     key={group.opd_id}
-                    className="rounded-[24px] border border-[#dfdde8] bg-white overflow-hidden shadow-2xs flex flex-col"
+                    className="rounded-[24px] border border-[#d6d6dc] bg-white overflow-hidden shadow-2xs flex flex-col"
                   >
                     {/* Header Card OPD */}
-                    <div className="bg-[#f5effb] px-5 py-4 border-b border-[#e8dff7] flex items-center justify-between gap-2">
+                    <div className="bg-[#f7f7f8] px-5 py-4 border-b border-[#e8dff7] flex items-center justify-between gap-2">
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-9 h-9 rounded-full bg-[#1e1b29] text-white flex items-center justify-center shrink-0">
+                        <span className="w-9 h-9 rounded-full bg-[#232327] text-white flex items-center justify-center shrink-0">
                           <Building2 className="w-4 h-4" aria-hidden="true" />
                         </span>
-                        <h2 className="text-base font-extrabold text-[#1e1b29] truncate">{group.nama_opd}</h2>
+                        <h2 className="text-base font-extrabold text-[#232327] truncate">{group.nama_opd}</h2>
                       </div>
-                      <span className="px-3 py-1 rounded-full bg-white text-[#1e1b29] text-xs font-extrabold shrink-0">
+                      <span className="px-3 py-1 rounded-full bg-white text-[#232327] text-xs font-extrabold shrink-0">
                         {group.totalEmployees} Pengusul
                       </span>
                     </div>
 
-                    <div className="divide-y divide-[#ecebf2] flex-1">
+                    <div className="divide-y divide-[#e0e0e5] flex-1">
                       {group.surats.map((batch, idx) => (
                         <div key={batch.surat?.id ?? `${group.opd_id}-batch-${idx}`} className="p-4 sm:p-5 space-y-3">
                           {batch.surat && (
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-[#f9f9fc] rounded-2xl px-3.5 py-2.5 border border-[#ecebf2]">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-[#f7f7f8] rounded-2xl px-3.5 py-2.5 border border-[#e0e0e5]">
                               <div className="min-w-0">
-                                <div className="font-bold text-[#1e1b29]">
+                                <div className="font-bold text-[#232327]">
                                   Pengantar No. {batch.surat.nomor_surat}
                                 </div>
-                                <div className="text-[#575468]">
+                                <div className="text-[#5e5e66]">
                                   {batch.surat.tanggal_surat} · {batch.surat.penandatangan_jabatan}
                                 </div>
                               </div>
@@ -301,7 +303,7 @@ export default function BkpsdmWorkspacePage() {
                                     );
                                   }
                                 }}
-                                className="px-3 py-1.5 rounded-full bg-white border border-[#dfdde8] hover:bg-[#1e1b29] hover:text-white text-[#1e1b29] text-xs font-bold shrink-0 transition"
+                                className="px-3 py-1.5 rounded-full bg-white border border-[#d6d6dc] hover:bg-[#232327] hover:text-white text-[#232327] text-xs font-bold shrink-0 transition"
                               >
                                 Pratinjau Pengantar
                               </button>
@@ -316,8 +318,8 @@ export default function BkpsdmWorkspacePage() {
                                   key={ticket.id}
                                   className={`rounded-2xl p-3.5 transition space-y-2 ${
                                     isBts
-                                      ? "border border-[#f5b4c1] bg-[#fff9fa]"
-                                      : "border border-[#ecebf2] bg-white hover:border-[#1e1b29]"
+                                      ? "border border-[#c8503a] bg-[#fff9fa]"
+                                      : "border border-[#e0e0e5] bg-white hover:border-[#232327]"
                                   }`}
                                 >
                                   <button
@@ -327,31 +329,31 @@ export default function BkpsdmWorkspacePage() {
                                   >
                                     <div className="flex items-start justify-between gap-2">
                                       <div className="min-w-0">
-                                        <h3 className="text-sm font-extrabold text-[#1e1b29] truncate">
+                                        <h3 className="text-sm font-extrabold text-[#232327] truncate">
                                           {ticket.nama_lengkap}
                                         </h3>
-                                        <div className="text-xs text-[#575468] tabular-nums">
+                                        <div className="text-xs text-[#5e5e66] tabular-nums">
                                           NIP {ticket.nip}
                                         </div>
                                       </div>
                                       <span
                                         className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
                                           isBts
-                                            ? "bg-[#ffe6eb] text-[#6b1027]"
+                                            ? "bg-[#fbdcd5] text-[#8a2413]"
                                             : ticket.status === "READY_FOR_BKPSDM"
-                                              ? "bg-[#ebe1fc] text-[#1e192c]"
-                                              : "bg-[#d7eff5] text-[#1e1b29]"
+                                              ? "bg-[#fff3b8] text-[#232327]"
+                                              : "bg-[#e6e6ea] text-[#232327]"
                                         }`}
                                       >
                                         {formatProposalStatus(ticket.status)}
                                       </span>
                                     </div>
-                                    <div className="flex items-center justify-between text-xs text-[#4b4858] pt-1">
+                                    <div className="flex items-center justify-between text-xs text-[#5e5e66] pt-1">
                                       <span>
                                         {ticket.jenis_kp} · {ticket.golongan_asal} → {ticket.golongan_tujuan} ·{" "}
                                         {ticket.periode_label}
                                       </span>
-                                      <span className="inline-flex items-center gap-1 font-extrabold text-[#1e1b29]">
+                                      <span className="inline-flex items-center gap-1 font-extrabold text-[#232327]">
                                         <span>Periksa</span>
                                         <ArrowRight
                                           className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5"
@@ -363,12 +365,12 @@ export default function BkpsdmWorkspacePage() {
 
                                   <div className="flex items-center justify-between text-[11px] pt-2 border-t border-[#f3f3f6]">
                                     {ticket.assigned_bkpsdm_name ? (
-                                      <span className="text-[#575468] font-medium">
+                                      <span className="text-[#5e5e66] font-medium">
                                         Pemeriksa: {ticket.assigned_bkpsdm_name}
                                       </span>
                                     ) : (
                                       <>
-                                        <span className="text-[#575468]">Belum diklaim</span>
+                                        <span className="text-[#5e5e66]">Belum diklaim</span>
                                         <button
                                           type="button"
                                           onClick={() => {
@@ -376,7 +378,7 @@ export default function BkpsdmWorkspacePage() {
                                             selectTicketCard(ticket);
                                             pushToast("Tiket diklaim", ticket.nama_lengkap);
                                           }}
-                                          className="px-3 py-1 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-white font-bold transition"
+                                          className="px-3 py-1 rounded-full bg-[#232327] hover:bg-[#27272b] text-white font-bold transition"
                                         >
                                           Klaim &amp; Periksa
                                         </button>
@@ -401,29 +403,29 @@ export default function BkpsdmWorkspacePage() {
           {/* Antrean Kiri (Ringkas saat memeriksa pegawai) */}
           <section
             style={{ viewTransitionName: "bkpsdm-master-panel" }}
-            className="bg-white p-5 border-b xl:border-b-0 xl:border-r border-[#ecebf2] flex flex-col gap-4"
+            className="bg-white p-5 border-b xl:border-b-0 xl:border-r border-[#e0e0e5] flex flex-col gap-4"
           >
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => runSmoothTransition(() => setSelectedId(null))}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs font-bold text-[#1e1b29]"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#f1f1f3] hover:bg-[#e0e0e5] text-xs font-bold text-[#232327]"
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Lihat Semua OPD ({opdGroups.length})</span>
               </button>
-              <span className="text-xs font-bold text-[#575468]">{bkpsdmTickets.length} pengusul</span>
+              <span className="text-xs font-bold text-[#5e5e66]">{bkpsdmTickets.length} pengusul</span>
             </div>
 
             <div className="space-y-4 overflow-y-auto max-h-[72vh] pr-0.5">
               {opdGroups.map((group) => (
                 <article
                   key={group.opd_id}
-                  className="rounded-2xl border border-[#dfdde8] bg-white overflow-hidden"
+                  className="rounded-2xl border border-[#d6d6dc] bg-white overflow-hidden"
                 >
-                  <div className="bg-[#f5effb] px-3.5 py-2.5 border-b border-[#e8dff7] flex items-center justify-between gap-2">
-                    <h2 className="text-xs font-extrabold text-[#1e1b29] truncate">{group.nama_opd}</h2>
-                    <span className="px-2 py-0.5 rounded-full bg-white text-[#1e1b29] text-[10px] font-bold shrink-0">
+                  <div className="bg-[#f7f7f8] px-3.5 py-2.5 border-b border-[#e8dff7] flex items-center justify-between gap-2">
+                    <h2 className="text-xs font-extrabold text-[#232327] truncate">{group.nama_opd}</h2>
+                    <span className="px-2 py-0.5 rounded-full bg-white text-[#232327] text-[10px] font-bold shrink-0">
                       {group.totalEmployees}
                     </span>
                   </div>
@@ -440,26 +442,26 @@ export default function BkpsdmWorkspacePage() {
                             onClick={() => selectTicketCard(ticket)}
                             className={`w-full text-left rounded-xl p-3 space-y-1 transition ${
                               isSelected
-                                ? "border-2 border-[#1e1b29] bg-[#fdfcfd]"
+                                ? "border-2 border-[#232327] bg-[#fdfcfd]"
                                 : isBts
-                                  ? "border border-[#f5b4c1] bg-[#fff9fa]"
-                                  : "border border-[#ecebf2] bg-white hover:border-[#9e9ab0]"
+                                  ? "border border-[#c8503a] bg-[#fff9fa]"
+                                  : "border border-[#e0e0e5] bg-white hover:border-[#9e9ab0]"
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <span className="text-xs font-extrabold text-[#1e1b29] truncate">
+                              <span className="text-xs font-extrabold text-[#232327] truncate">
                                 {ticket.nama_lengkap}
                               </span>
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                                  isBts ? "bg-[#ffe6eb] text-[#6b1027]" : "bg-[#ebe1fc] text-[#1e192c]"
+                                  isBts ? "bg-[#fbdcd5] text-[#8a2413]" : "bg-[#fff3b8] text-[#232327]"
                                 }`}
                               >
                                 {formatProposalStatus(ticket.status)}
                               </span>
                             </div>
-                            <div className="text-[11px] text-[#575468]">
-                              {ticket.jenis_kp} · {ticket.golongan_asal} → {ticket.golongan_tujuan}
+                            <div className="text-[11px] text-[#5e5e66]">
+                              {formatKpIntentSummary(ticket)} · {ticket.golongan_asal} → {ticket.golongan_tujuan}
                             </div>
                           </button>
                         );
@@ -475,21 +477,21 @@ export default function BkpsdmWorkspacePage() {
           <section
             ref={detailPaneRef}
             tabIndex={-1}
-            className="bg-[#f6f6f9] fluid-pad flex flex-col gap-4 detail-pane-reveal focus:outline-none cq-panel"
+            className="bg-[#f1f1f3] fluid-pad flex flex-col gap-4 detail-pane-reveal focus:outline-none cq-panel"
           >
             {/* Header Dinamis Surat Pengantar OPD */}
-            <div className="bg-[#ebe1fc] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-[#fff3b8] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shrink-0">
-                  <BadgeCheck className="w-5 h-5 text-[#1e1b29]" aria-hidden="true" />
+                  <BadgeCheck className="w-5 h-5 text-[#232327]" aria-hidden="true" />
                 </div>
                 <div>
-                  <h2 className="text-sm sm:text-base font-extrabold text-[#1e192c]">
+                  <h2 className="text-sm sm:text-base font-extrabold text-[#232327]">
                     {activeSurat
                       ? `Surat Pengantar Ber-TTE: No. ${activeSurat.nomor_surat} (${activeSurat.opd_nama})`
                       : `Pengusul dari ${activeTicket.nama_opd}`}
                   </h2>
-                  <p className="text-xs text-[#4a4359]">
+                  <p className="text-xs text-[#5e5e66]">
                     {activeSurat
                       ? `${activeSurat.penandatangan_jabatan} · Tanggal ${activeSurat.tanggal_surat}`
                       : `Pengantar No. ${activeTicket.surat_pengantar_nomor ?? "-"}`}
@@ -506,7 +508,7 @@ export default function BkpsdmWorkspacePage() {
                       );
                       setPreviewTitle(`Surat Pengantar ${activeSurat.nomor_surat} (${activeSurat.opd_nama})`);
                     }}
-                    className="px-4 py-2 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+                    className="px-4 py-2 rounded-full bg-[#232327] hover:bg-[#27272b] text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
                   >
                     <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Pratinjau Surat</span>
@@ -515,7 +517,7 @@ export default function BkpsdmWorkspacePage() {
                 <button
                   type="button"
                   onClick={() => runSmoothTransition(() => setSelectedId(null))}
-                  className="px-3.5 py-2 rounded-full bg-white text-xs font-bold text-[#1e1b29]"
+                  className="px-3.5 py-2 rounded-full bg-white text-xs font-bold text-[#232327]"
                 >
                   Tutup
                 </button>
@@ -523,38 +525,45 @@ export default function BkpsdmWorkspacePage() {
             </div>
 
             {/* Detail Lengkap Usulan Pegawai Terpilih */}
-            <div className="bg-white rounded-2xl p-4 border border-[#ecebf2] grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-              <div>
-                <div className="text-[#575468]">Nama &amp; NIP</div>
-                <div className="font-bold text-[#1e1b29] mt-0.5">{activeTicket.nama_lengkap}</div>
-                <div className="text-[11px] text-[#575468] tabular-nums">{activeTicket.nip}</div>
-              </div>
-              <div>
-                <div className="text-[#575468]">OPD &amp; Jabatan</div>
-                <div className="font-bold text-[#1e1b29] mt-0.5">{activeTicket.nama_opd}</div>
-                <div className="text-[11px] text-[#575468]">
-                  {activeTicket.jabatan || "-"} ({activeTicket.sub_unit_kerja || "-"})
+            <div className="bg-white rounded-2xl p-4 border border-[#e0e0e5] space-y-3 text-xs">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div>
+                  <div className="text-[#5e5e66]">Nama &amp; NIP</div>
+                  <div className="font-bold text-[#232327] mt-0.5">{activeTicket.nama_lengkap}</div>
+                  <div className="text-[11px] text-[#5e5e66] tabular-nums">{activeTicket.nip}</div>
+                </div>
+                <div>
+                  <div className="text-[#5e5e66]">OPD &amp; Jabatan</div>
+                  <div className="font-bold text-[#232327] mt-0.5">{activeTicket.nama_opd}</div>
+                  <div className="text-[11px] text-[#5e5e66]">
+                    {activeTicket.jabatan || "-"} ({activeTicket.sub_unit_kerja || "-"})
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[#5e5e66]">Jalur &amp; Target KP</div>
+                  <div className="font-bold text-[#232327] mt-0.5">
+                    {formatKpIntentSummary(activeTicket)}
+                  </div>
+                  <div className="text-[11px] text-[#5e5e66]">
+                    Gol. {activeTicket.golongan_asal} → {activeTicket.golongan_tujuan} · TMT{" "}
+                    {activeTicket.tmt_pangkat.slice(0, 10)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[#5e5e66]">Periode &amp; Pendidikan</div>
+                  <div className="font-bold text-[#232327] mt-0.5">{activeTicket.periode_label}</div>
+                  <div className="text-[11px] text-[#5e5e66]">{activeTicket.pendidikan}</div>
                 </div>
               </div>
-              <div>
-                <div className="text-[#575468]">Jalur &amp; Target KP</div>
-                <div className="font-bold text-[#1e1b29] mt-0.5">
-                  {activeTicket.jenis_kp} · {activeTicket.golongan_asal} → {activeTicket.golongan_tujuan}
-                </div>
-                <div className="text-[11px] text-[#575468]">TMT {activeTicket.tmt_pangkat.slice(0, 10)}</div>
-              </div>
-              <div>
-                <div className="text-[#575468]">Periode &amp; Pendidikan</div>
-                <div className="font-bold text-[#1e1b29] mt-0.5">{activeTicket.periode_label}</div>
-                <div className="text-[11px] text-[#575468]">{activeTicket.pendidikan}</div>
-              </div>
+
+              <ProposalIntentSummaryCard proposal={activeTicket} />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1">
-              <div className="lg:col-span-5 bg-white rounded-2xl p-4 flex flex-col border border-[#ecebf2]">
+              <div className="lg:col-span-5 bg-white rounded-2xl p-4 flex flex-col border border-[#e0e0e5]">
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-extrabold text-[#1e1b29]">Berkas Usulan</h3>
-                  <span className="text-xs font-bold text-[#575468]">{activeTicket.documents.length} file</span>
+                  <h3 className="text-sm font-extrabold text-[#232327]">Berkas Usulan</h3>
+                  <span className="text-xs font-bold text-[#5e5e66]">{activeTicket.documents.length} file</span>
                 </div>
 
                 <div className="space-y-2.5 flex-1">
@@ -567,27 +576,27 @@ export default function BkpsdmWorkspacePage() {
                         key={doc.id}
                         className={`p-3.5 rounded-xl space-y-2 border ${
                           isRejected
-                            ? "bg-[#ffe6eb]/70 border-[#f5b4c1]"
+                            ? "bg-[#fbdcd5]/70 border-[#c8503a]"
                             : canPromote
-                              ? "bg-[#ebe1fc]/60 border-[#d6c5f5]"
-                              : "bg-[#f6f6f9] border-transparent"
+                              ? "bg-[#fff3b8]/60 border-[#d6c5f5]"
+                              : "bg-[#f1f1f3] border-transparent"
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <FileText className="w-4 h-4 text-[#1e1b29] shrink-0" aria-hidden="true" />
-                              <span className="text-xs font-extrabold text-[#1e1b29] truncate">{doc.label}</span>
+                              <FileText className="w-4 h-4 text-[#232327] shrink-0" aria-hidden="true" />
+                              <span className="text-xs font-extrabold text-[#232327] truncate">{doc.label}</span>
                             </div>
-                            <p className="text-[11px] font-mono text-[#575468] truncate mt-0.5">{doc.filename}</p>
+                            <p className="text-[11px] font-mono text-[#5e5e66] truncate mt-0.5">{doc.filename}</p>
                           </div>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                               isRejected
-                                ? "bg-[#93000a] text-white"
+                                ? "bg-[#8a2413] text-white"
                                 : canPromote
-                                  ? "bg-[#1e1b29] text-white"
-                                  : "bg-white text-[#1e1b29]"
+                                  ? "bg-[#232327] text-white"
+                                  : "bg-white text-[#232327]"
                             }`}
                           >
                             {isRejected ? "Revisi" : canPromote ? "Baru" : "Sesuai"}
@@ -601,14 +610,14 @@ export default function BkpsdmWorkspacePage() {
                               setPreviewFilename(doc.filename);
                               setPreviewTitle(doc.label);
                             }}
-                            className="px-3 py-1 rounded-full bg-white border border-[#dfdde8] hover:bg-[#ecebf2] text-[11px] font-bold text-[#1e1b29]"
+                            className="px-3 py-1 rounded-full bg-white border border-[#d6d6dc] hover:bg-[#e0e0e5] text-[11px] font-bold text-[#232327]"
                           >
                             Pratinjau
                           </button>
                           <button
                             type="button"
                             onClick={() => pushToast("Berkas diunduh", doc.filename)}
-                            className="px-3 py-1 rounded-full bg-white border border-[#dfdde8] hover:bg-[#1e1b29] hover:text-white text-[11px] font-bold text-[#1e1b29] inline-flex items-center gap-1 transition"
+                            className="px-3 py-1 rounded-full bg-white border border-[#d6d6dc] hover:bg-[#232327] hover:text-white text-[11px] font-bold text-[#232327] inline-flex items-center gap-1 transition"
                           >
                             <Download className="w-3 h-3" aria-hidden="true" />
                             <span>Unduh</span>
@@ -620,7 +629,7 @@ export default function BkpsdmWorkspacePage() {
                                 promoteDocVerifiedOfficial(activeTicket.id, doc.id);
                                 pushToast("Berkas disahkan", `${doc.label} sah di Brankas pegawai.`);
                               }}
-                              className="px-3 py-1 rounded-full bg-[#1e1b29] text-white text-[11px] font-bold"
+                              className="px-3 py-1 rounded-full bg-[#232327] text-white text-[11px] font-bold"
                             >
                               Sahkan ke Brankas
                             </button>
@@ -645,10 +654,10 @@ export default function BkpsdmWorkspacePage() {
               </div>
             </div>
 
-            <div className="bg-white rounded-[22px] p-4 border border-[#ecebf2]">
+            <div className="bg-white rounded-[22px] p-4 border border-[#e0e0e5]">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <h3 className="text-sm font-extrabold text-[#1e1b29]">Keputusan &amp; Status SIASN</h3>
-                <span className="text-xs text-[#575468] font-semibold">
+                <h3 className="text-sm font-extrabold text-[#232327]">Keputusan &amp; Status SIASN</h3>
+                <span className="text-xs text-[#5e5e66] font-semibold">
                   {isSelfTicket
                     ? "Terkunci (usulan pribadi)"
                     : `${activeTicket.nama_lengkap} · ${formatProposalStatus(activeTicket.status)}`}
@@ -663,20 +672,20 @@ export default function BkpsdmWorkspacePage() {
                     updateProposalStatus(activeTicket.id, "PROSES_SIASN");
                     pushToast("Status: Proses SIASN", activeTicket.nama_lengkap);
                   }}
-                  className="text-left p-3.5 rounded-2xl bg-[#ebe1fc] hover:brightness-95 transition flex flex-col justify-between min-h-[78px]"
+                  className="text-left p-3.5 rounded-2xl bg-[#fff3b8] hover:brightness-95 transition flex flex-col justify-between min-h-[78px]"
                 >
-                  <RefreshCw className="w-4 h-4 text-[#1e192c]" aria-hidden="true" />
-                  <span className="text-xs font-extrabold text-[#1e192c]">Proses SIASN</span>
+                  <RefreshCw className="w-4 h-4 text-[#232327]" aria-hidden="true" />
+                  <span className="text-xs font-extrabold text-[#232327]">Proses SIASN</span>
                 </button>
 
                 <button
                   type="button"
                   disabled={isSelfTicket}
                   onClick={() => btsDialogRef.current?.showModal()}
-                  className="text-left p-3.5 rounded-2xl bg-[#ffd4db] hover:brightness-95 transition flex flex-col justify-between min-h-[78px]"
+                  className="text-left p-3.5 rounded-2xl bg-[#fbe57a] hover:brightness-95 transition flex flex-col justify-between min-h-[78px]"
                 >
-                  <Undo2 className="w-4 h-4 text-[#6b1027]" aria-hidden="true" />
-                  <span className="text-xs font-extrabold text-[#6b1027]">Kembalikan BTS</span>
+                  <Undo2 className="w-4 h-4 text-[#8a2413]" aria-hidden="true" />
+                  <span className="text-xs font-extrabold text-[#8a2413]">Kembalikan BTS</span>
                 </button>
 
                 <button
@@ -688,17 +697,17 @@ export default function BkpsdmWorkspacePage() {
                   }}
                   className="text-left p-3.5 rounded-2xl bg-[#e8e8eb] hover:bg-[#dcdce1] transition flex flex-col justify-between min-h-[78px]"
                 >
-                  <XCircle className="w-4 h-4 text-[#93000a]" aria-hidden="true" />
-                  <span className="text-xs font-extrabold text-[#1e1b29]">Tolak (TMS)</span>
+                  <XCircle className="w-4 h-4 text-[#8a2413]" aria-hidden="true" />
+                  <span className="text-xs font-extrabold text-[#232327]">Tolak (TMS)</span>
                 </button>
 
                 <button
                   type="button"
                   disabled={isSelfTicket}
                   onClick={() => skDialogRef.current?.showModal()}
-                  className="text-left p-3.5 rounded-2xl bg-[#1e1b29] hover:bg-[#312d42] text-white transition flex flex-col justify-between min-h-[78px]"
+                  className="text-left p-3.5 rounded-2xl bg-[#232327] hover:bg-[#27272b] text-white transition flex flex-col justify-between min-h-[78px]"
                 >
-                  <UploadCloud className="w-4 h-4 text-[#f8cdd4]" aria-hidden="true" />
+                  <UploadCloud className="w-4 h-4 text-[#f7d530]" aria-hidden="true" />
                   <span className="text-xs font-extrabold">Terbitkan SK</span>
                 </button>
               </div>
@@ -711,14 +720,14 @@ export default function BkpsdmWorkspacePage() {
       <dialog
         ref={btsDialogRef}
         aria-labelledby="dlg-bkpsdm-bts-title"
-        className="m-auto rounded-[24px] p-0 w-[min(92dvw,440px)] bg-white shadow-2xl border border-[#ecebf2] backdrop:bg-[#1e1b29]/40"
+        className="m-auto rounded-[24px] p-0 w-[min(92dvw,440px)] bg-white shadow-2xl border border-[#e0e0e5] backdrop:bg-[#232327]/40"
       >
         <div className="p-5 space-y-4">
-          <h2 id="dlg-bkpsdm-bts-title" className="text-base font-extrabold text-[#6b1027]">
+          <h2 id="dlg-bkpsdm-bts-title" className="text-base font-extrabold text-[#8a2413]">
             Kembalikan Berkas (BTS)
           </h2>
           <div>
-            <label htmlFor="bts-deadline-inp" className="block text-xs font-bold text-[#1e1b29] mb-1">
+            <label htmlFor="bts-deadline-inp" className="block text-xs font-bold text-[#232327] mb-1">
               Tenggat Perbaikan
             </label>
             <input
@@ -726,11 +735,11 @@ export default function BkpsdmWorkspacePage() {
               type="date"
               value={btsDeadline}
               onChange={(e) => setBtsDeadline(e.target.value)}
-              className="w-full rounded-xl border border-[#dfdde8] px-3 py-2 text-xs font-semibold"
+              className="w-full rounded-xl border border-[#d6d6dc] px-3 py-2 text-xs font-semibold"
             />
           </div>
           <div>
-            <label htmlFor="bts-note-inp" className="block text-xs font-bold text-[#1e1b29] mb-1">
+            <label htmlFor="bts-note-inp" className="block text-xs font-bold text-[#232327] mb-1">
               Catatan Perbaikan
             </label>
             <textarea
@@ -738,12 +747,12 @@ export default function BkpsdmWorkspacePage() {
               rows={3}
               value={btsNote}
               onChange={(e) => setBtsNote(e.target.value)}
-              className="w-full rounded-xl border border-[#dfdde8] p-3 text-xs"
+              className="w-full rounded-xl border border-[#d6d6dc] p-3 text-xs"
             />
           </div>
           <div className="flex justify-end gap-2">
             <form method="dialog">
-              <button type="submit" className="px-4 py-2 rounded-full bg-[#f6f6f9] text-xs font-bold">
+              <button type="submit" className="px-4 py-2 rounded-full bg-[#f1f1f3] text-xs font-bold">
                 Batal
               </button>
             </form>
@@ -758,7 +767,7 @@ export default function BkpsdmWorkspacePage() {
                 btsDialogRef.current?.close();
                 pushToast("Status diubah ke BTS", activeTicket.nama_lengkap, "warning");
               }}
-              className="px-4 py-2 rounded-full bg-[#93000a] text-white text-xs font-bold"
+              className="px-4 py-2 rounded-full bg-[#8a2413] text-white text-xs font-bold"
             >
               Kirim Revisi
             </button>
@@ -770,14 +779,14 @@ export default function BkpsdmWorkspacePage() {
       <dialog
         ref={tmsDialogRef}
         aria-labelledby="dlg-bkpsdm-tms-title"
-        className="m-auto rounded-[24px] p-0 w-[min(92dvw,420px)] bg-white shadow-2xl border border-[#ecebf2] backdrop:bg-[#1e1b29]/40"
+        className="m-auto rounded-[24px] p-0 w-[min(92dvw,420px)] bg-white shadow-2xl border border-[#e0e0e5] backdrop:bg-[#232327]/40"
       >
         <div className="p-5 space-y-4">
-          <h2 id="dlg-bkpsdm-tms-title" className="text-base font-extrabold text-[#1e1b29]">
+          <h2 id="dlg-bkpsdm-tms-title" className="text-base font-extrabold text-[#232327]">
             Tolak Usulan (TMS)
           </h2>
           <div>
-            <label htmlFor="tms-reason-inp" className="block text-xs font-bold text-[#1e1b29] mb-1">
+            <label htmlFor="tms-reason-inp" className="block text-xs font-bold text-[#232327] mb-1">
               Alasan Penolakan
             </label>
             <textarea
@@ -787,12 +796,12 @@ export default function BkpsdmWorkspacePage() {
               value={tmsReason}
               onChange={(e) => setTmsReason(e.target.value)}
               placeholder="Tuliskan alasan penolakan..."
-              className="w-full rounded-xl border border-[#dfdde8] p-3 text-xs"
+              className="w-full rounded-xl border border-[#d6d6dc] p-3 text-xs"
             />
           </div>
           <div className="flex justify-end gap-2">
             <form method="dialog">
-              <button type="submit" className="px-4 py-2 rounded-full bg-[#f6f6f9] text-xs font-bold">
+              <button type="submit" className="px-4 py-2 rounded-full bg-[#f1f1f3] text-xs font-bold">
                 Batal
               </button>
             </form>
@@ -804,7 +813,7 @@ export default function BkpsdmWorkspacePage() {
                 tmsDialogRef.current?.close();
                 pushToast("Status ditetapkan TMS", activeTicket.nama_lengkap, "warning");
               }}
-              className="px-4 py-2 rounded-full bg-[#93000a] text-white text-xs font-bold"
+              className="px-4 py-2 rounded-full bg-[#8a2413] text-white text-xs font-bold"
             >
               Tetapkan TMS
             </button>
@@ -816,15 +825,15 @@ export default function BkpsdmWorkspacePage() {
       <dialog
         ref={skDialogRef}
         aria-labelledby="dlg-bkpsdm-sk-title"
-        className="m-auto rounded-[24px] p-0 w-[min(92dvw,440px)] bg-white shadow-2xl border border-[#ecebf2] backdrop:bg-[#1e1b29]/40"
+        className="m-auto rounded-[24px] p-0 w-[min(92dvw,440px)] bg-white shadow-2xl border border-[#e0e0e5] backdrop:bg-[#232327]/40"
       >
         <div className="p-5 space-y-4">
-          <h2 id="dlg-bkpsdm-sk-title" className="text-base font-extrabold text-[#1e1b29]">
+          <h2 id="dlg-bkpsdm-sk-title" className="text-base font-extrabold text-[#232327]">
             Catat SK Kenaikan Pangkat
           </h2>
           <div className="grid grid-cols-1 gap-3">
             <div>
-              <label htmlFor="sk-no-inp" className="block text-xs font-bold text-[#1e1b29] mb-1">
+              <label htmlFor="sk-no-inp" className="block text-xs font-bold text-[#232327] mb-1">
                 Nomor SK
               </label>
               <input
@@ -832,11 +841,11 @@ export default function BkpsdmWorkspacePage() {
                 type="text"
                 value={skNomor}
                 onChange={(e) => setSkNomor(e.target.value)}
-                className="w-full rounded-xl border border-[#dfdde8] px-3 py-2 text-xs font-semibold"
+                className="w-full rounded-xl border border-[#d6d6dc] px-3 py-2 text-xs font-semibold"
               />
             </div>
             <div>
-              <label htmlFor="sk-tmt-inp" className="block text-xs font-bold text-[#1e1b29] mb-1">
+              <label htmlFor="sk-tmt-inp" className="block text-xs font-bold text-[#232327] mb-1">
                 TMT Baru
               </label>
               <input
@@ -844,13 +853,13 @@ export default function BkpsdmWorkspacePage() {
                 type="date"
                 value={skTmt}
                 onChange={(e) => setSkTmt(e.target.value)}
-                className="w-full rounded-xl border border-[#dfdde8] px-3 py-2 text-xs font-semibold"
+                className="w-full rounded-xl border border-[#d6d6dc] px-3 py-2 text-xs font-semibold"
               />
             </div>
           </div>
           <div className="flex justify-end gap-2">
             <form method="dialog">
-              <button type="submit" className="px-4 py-2 rounded-full bg-[#f6f6f9] text-xs font-bold">
+              <button type="submit" className="px-4 py-2 rounded-full bg-[#f1f1f3] text-xs font-bold">
                 Batal
               </button>
             </form>
@@ -864,7 +873,7 @@ export default function BkpsdmWorkspacePage() {
                 skDialogRef.current?.close();
                 pushToast("SK diterbitkan", activeTicket.nama_lengkap);
               }}
-              className="px-4 py-2 rounded-full bg-[#1e1b29] text-white text-xs font-bold"
+              className="px-4 py-2 rounded-full bg-[#232327] text-white text-xs font-bold"
             >
               Simpan SK
             </button>

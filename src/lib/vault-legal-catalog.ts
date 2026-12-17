@@ -1465,3 +1465,89 @@ export function analyzeKpEligibility(params: {
   };
 }
 
+export interface VerificatorProposalSummary {
+  intentTitle: string;
+  durationText: string;
+  requiredMonths: number;
+  durationOk: boolean;
+  eduOk: boolean;
+  eduDetail: string;
+  validDocs: number;
+  rejectedDocs: number;
+  totalDocs: number;
+}
+
+/** Menghasilkan judul maksud pengajuan berbahasa jelas agar Umpeg & BKPSDM langsung paham keperluan pemohon. */
+export function formatKpIntentSummary(proposal: KpProposalItem): string {
+  if (proposal.jalur_detail_label) return proposal.jalur_detail_label;
+  switch (proposal.jenis_kp) {
+    case "REGULER":
+      return "KP Reguler (Staf / Pelaksana)";
+    case "STRUKTURAL":
+      return "KP Struktural (Pejabat Eselon)";
+    case "FUNGSIONAL":
+      return "KP Fungsional (Wajib PAK)";
+    case "PI":
+      return "KP Penyesuaian Ijazah";
+    case "TUBEL":
+      return "KP Tugas Belajar";
+    case "PENGABDIAN":
+      return "KP Pengabdian (Pra-Pensiun)";
+  }
+}
+
+/** Ringkasan cek syarat otomatis dari data usulan untuk membantu Umpeg OPD dan BKPSDM. */
+export function analyzeProposalForVerificator(
+  proposal: KpProposalItem,
+): VerificatorProposalSummary {
+  const months = calcMonthsBetweenIsoAndPeriod(proposal.tmt_pangkat, proposal.periode_id);
+  const requiredMonths =
+    proposal.jenis_kp === "REGULER" || proposal.jenis_kp === "TUBEL"
+      ? 48
+      : proposal.jenis_kp === "FUNGSIONAL"
+        ? 24
+        : 12;
+
+  const durationText =
+    months === null
+      ? "TMT belum lengkap"
+      : `${Math.floor(Math.max(months, 0) / 12)} thn ${Math.max(months, 0) % 12} bln`;
+  const durationOk = months !== null ? months >= requiredMonths : false;
+
+  const eduUpper = proposal.pendidikan.toUpperCase();
+  const maxEduOrder = eduUpper.includes("S-3") || eduUpper.includes("DOKTOR")
+    ? 14
+    : eduUpper.includes("S-2") || eduUpper.includes("MAGISTER")
+      ? 13
+      : eduUpper.includes("S-1") || eduUpper.includes("D-IV") || eduUpper.includes("SARJANA")
+        ? 12
+        : eduUpper.includes("D-III") || eduUpper.includes("DIPLOMA III")
+          ? 11
+          : 10;
+
+  const targetRankObj = MASTER_RANKS.find((r) => r.kode_golongan === proposal.golongan_tujuan);
+  const eduOk =
+    proposal.jenis_kp !== "REGULER" ||
+    !targetRankObj ||
+    targetRankObj.sort_order <= maxEduOrder;
+
+  const eduDetail = eduOk
+    ? `${proposal.pendidikan} sesuai target ${proposal.golongan_tujuan}`
+    : `${proposal.pendidikan} melebihi batas Reguler ke ${proposal.golongan_tujuan}`;
+
+  const validDocs = proposal.documents.filter((d) => d.status === "VALID").length;
+  const rejectedDocs = proposal.documents.filter((d) => d.status === "REJECTED").length;
+
+  return {
+    intentTitle: formatKpIntentSummary(proposal),
+    durationText,
+    requiredMonths,
+    durationOk,
+    eduOk,
+    eduDetail,
+    validDocs,
+    rejectedDocs,
+    totalDocs: proposal.documents.length,
+  };
+}
+

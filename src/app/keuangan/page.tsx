@@ -21,17 +21,12 @@ export default function KeuanganComingSoonPage() {
     <AppShell user={user}>
       <PageHeaderBar
         title="Modul Bendahara Gaji OPD"
-        titleBadge={
-          <span className="px-3 py-1 rounded-full bg-[#eaf6f8] text-[#1e1b29] text-xs font-extrabold">
-            Segera Hadir · Fase Lanjutan
-          </span>
-        }
-        subtitle="Klik salah satu tahapan tugas di bawah untuk membaca rincian persiapan pasca-SK."
+        subtitle="Tahap pembaruan daftar gaji dan tunjangan setelah SK kenaikan pangkat terbit"
         actions={
           <button
             type="button"
             onClick={() => router.push(user.role === "SUPERADMIN" ? "/bkpsdm" : "/dashboard")}
-            className="px-4 py-2 rounded-full bg-[#1e1b29] hover:bg-[#312d42] text-white text-xs font-bold transition"
+            className="bento-btn bg-[#27272b] text-white"
           >
             {user.role === "SUPERADMIN" ? "Antrean BKPSDM" : "Kembali ke Beranda"}
           </button>
@@ -39,28 +34,28 @@ export default function KeuanganComingSoonPage() {
       />
 
       {!activeTask ? (
-        <section className="bg-[#f6f6f9] fluid-pad flex-1 flex flex-col justify-center cq-panel">
+        <section className="bg-[#f1f1f3] fluid-pad flex-1 flex flex-col justify-center cq-panel">
           <div
             style={{ viewTransitionName: "keuangan-master-panel" }}
             className="wide-frame space-y-5 wide-pane-reveal"
           >
-            <div className="bg-white rounded-[26px] p-6 sm:p-8 border border-[#ecebf2] flex flex-wrap items-start justify-between gap-5">
+            <div className="bg-white rounded-[26px] p-6 sm:p-8 border border-[#e0e0e5] flex flex-wrap items-start justify-between gap-5">
               <div className="space-y-2 max-w-2xl">
-                <h2 className="text-lg font-extrabold text-[#1e1b29]">Rencana Alur Pasca-SK Terbit</h2>
-                <p className="text-xs sm:text-sm text-[#4b4858] leading-relaxed">
+                <h2 className="text-lg font-extrabold text-[#232327]">Rencana Alur Pasca-SK Terbit</h2>
+                <p className="text-xs sm:text-sm text-[#5e5e66] leading-relaxed">
                   Peran Bendahara Gaji disiapkan pada tahap berikutnya agar peluncuran awal memfokuskan alur pengusulan kenaikan pangkat (Pegawai → Admin Umpeg OPD → Superadmin BKPSDM).
                 </p>
               </div>
 
-              <div className="w-14 h-14 rounded-2xl bg-[#ebe1fc] text-[#1e1b29] flex items-center justify-center shrink-0">
+              <div className="w-14 h-14 rounded-2xl bg-[#fff3b8] text-[#232327] flex items-center justify-center shrink-0">
                 <Landmark className="w-7 h-7" aria-hidden="true" />
               </div>
             </div>
 
-            <div className="bg-white rounded-[26px] p-6 sm:p-8 border border-[#ecebf2] space-y-5">
+            <div className="bg-white rounded-[26px] p-6 sm:p-8 border border-[#e0e0e5] space-y-5">
               <div>
-                <h3 className="text-base font-extrabold text-[#1e1b29]">Catatan Tugas Pasca-SK Terbit</h3>
-                <p className="text-xs sm:text-sm text-[#575468] mt-0.5">
+                <h3 className="text-base font-extrabold text-[#232327]">Catatan Tugas Pasca-SK Terbit</h3>
+                <p className="text-xs sm:text-sm text-[#5e5e66] mt-0.5">
                   Klik salah satu kartu untuk melihat rincian hak akses di samping:
                 </p>
               </div>
@@ -71,16 +66,16 @@ export default function KeuanganComingSoonPage() {
                     key={task.step}
                     type="button"
                     onClick={() => runSmoothTransition(() => setSelectedStep(task.step), detailPaneRef)}
-                    className="text-left rounded-2xl bg-[#f6f6f9] hover:bg-white p-5 border border-[#ecebf2] hover:border-[#1e1b29] hover:shadow-md flex flex-col justify-between gap-3 transition group"
+                    className="text-left rounded-2xl bg-[#f1f1f3] hover:bg-white p-5 border border-[#e0e0e5] hover:border-[#232327] hover:shadow-md flex flex-col justify-between gap-3 transition group"
                   >
                     <div className="space-y-2.5">
-                      <span className="w-7 h-7 rounded-full bg-[#1e1b29] text-white text-xs font-bold inline-flex items-center justify-center">
+                      <span className="w-7 h-7 rounded-full bg-[#232327] text-white text-xs font-bold inline-flex items-center justify-center">
                         {task.step}
                       </span>
-                      <h4 className="text-sm font-extrabold text-[#1e1b29] leading-snug">{task.title}</h4>
-                      <p className="text-xs text-[#4b4858] leading-relaxed">{task.detail}</p>
+                      <h4 className="text-sm font-extrabold text-[#232327] leading-snug">{task.title}</h4>
+                      <p className="text-xs text-[#5e5e66] leading-relaxed">{task.detail}</p>
                     </div>
-                    <span className="text-xs font-extrabold text-[#1e1b29] inline-flex items-center gap-1 pt-2 border-t border-[#e5e4ec]">
+                    <span className="text-xs font-extrabold text-[#232327] inline-flex items-center gap-1 pt-2 border-t border-[#d6d6dc]">
                       <span>Detail Tahap</span>
                       <ArrowRight
                         className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1"
@@ -91,8 +86,8 @@ export default function KeuanganComingSoonPage() {
                 ))}
               </div>
 
-              <div className="rounded-2xl bg-[#ffd4db]/60 p-4 flex items-start gap-3 border border-[#f2c0ca] text-xs text-[#5d3f44]">
-                <Lock className="w-4 h-4 text-[#6b1027] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="rounded-2xl bg-[#fbe57a]/60 p-4 flex items-start gap-3 border border-[#f2c0ca] text-xs text-[#6b4a00]">
+                <Lock className="w-4 h-4 text-[#8a2413] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <strong className="text-[#2c141a]">Batasan Akses Data:</strong> Bendahara Gaji hanya melihat daftar pegawai berstatus SK Terbit di unit kerjanya dan hanya dapat mengunduh file SK KP final.
                 </div>
@@ -104,12 +99,12 @@ export default function KeuanganComingSoonPage() {
         <div className="split-master-detail flex-1">
           <section
             style={{ viewTransitionName: "keuangan-master-panel" }}
-            className="bg-white p-5 sm:p-6 border-b xl:border-b-0 xl:border-r border-[#ecebf2] space-y-4"
+            className="bg-white p-5 sm:p-6 border-b xl:border-b-0 xl:border-r border-[#e0e0e5] space-y-4"
           >
             <button
               type="button"
               onClick={() => runSmoothTransition(() => setSelectedStep(null))}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#f6f6f9] hover:bg-[#ecebf2] text-xs font-bold text-[#1e1b29]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#f1f1f3] hover:bg-[#e0e0e5] text-xs font-bold text-[#232327]"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Lihat Semua Tahap</span>
@@ -125,12 +120,12 @@ export default function KeuanganComingSoonPage() {
                     onClick={() => runSmoothTransition(() => setSelectedStep(task.step), detailPaneRef)}
                     className={`w-full text-left rounded-2xl p-4 space-y-1 transition ${
                       active
-                        ? "bg-white border-2 border-[#1e1b29] shadow-sm"
-                        : "bg-white border border-[#dfdde8] hover:border-[#9e9ab0]"
+                        ? "bg-white border-2 border-[#232327] shadow-sm"
+                        : "bg-white border border-[#d6d6dc] hover:border-[#9e9ab0]"
                     }`}
                   >
-                    <div className="text-xs font-bold text-[#575468]">Tahap {task.step}</div>
-                    <div className="text-sm font-extrabold text-[#1e1b29]">{task.title}</div>
+                    <div className="text-xs font-bold text-[#5e5e66]">Tahap {task.step}</div>
+                    <div className="text-sm font-extrabold text-[#232327]">{task.title}</div>
                   </button>
                 );
               })}
@@ -140,25 +135,25 @@ export default function KeuanganComingSoonPage() {
           <section
             ref={detailPaneRef}
             tabIndex={-1}
-            className="bg-[#f6f6f9] fluid-pad space-y-5 detail-pane-reveal focus:outline-none"
+            className="bg-[#f1f1f3] fluid-pad space-y-5 detail-pane-reveal focus:outline-none"
           >
-            <div className="bg-white rounded-[24px] p-6 border border-[#ecebf2] space-y-4 max-w-2xl">
+            <div className="bg-white rounded-[24px] p-6 border border-[#e0e0e5] space-y-4 max-w-2xl">
               <div className="flex items-center justify-between gap-2">
-                <span className="px-3 py-1 rounded-full bg-[#ebe1fc] text-[#1e192c] text-xs font-extrabold">
+                <span className="px-3 py-1 rounded-full bg-[#fff3b8] text-[#232327] text-xs font-extrabold">
                   Tahap {activeTask.step} · Bendahara Gaji OPD
                 </span>
                 <button
                   type="button"
                   onClick={() => runSmoothTransition(() => setSelectedStep(null))}
-                  className="px-3.5 py-1.5 rounded-full bg-[#f6f6f9] text-xs font-bold text-[#1e1b29]"
+                  className="px-3.5 py-1.5 rounded-full bg-[#f1f1f3] text-xs font-bold text-[#232327]"
                 >
                   Tutup
                 </button>
               </div>
-              <h2 className="text-lg font-extrabold text-[#1e1b29]">{activeTask.title}</h2>
-              <p className="text-sm text-[#4b4858] leading-relaxed">{activeTask.detail}</p>
-              <div className="rounded-2xl bg-[#ffd4db]/60 p-4 flex items-start gap-3 border border-[#f2c0ca] text-xs text-[#5d3f44]">
-                <Lock className="w-4 h-4 text-[#6b1027] shrink-0 mt-0.5" aria-hidden="true" />
+              <h2 className="text-lg font-extrabold text-[#232327]">{activeTask.title}</h2>
+              <p className="text-sm text-[#5e5e66] leading-relaxed">{activeTask.detail}</p>
+              <div className="rounded-2xl bg-[#fbe57a]/60 p-4 flex items-start gap-3 border border-[#f2c0ca] text-xs text-[#6b4a00]">
+                <Lock className="w-4 h-4 text-[#8a2413] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <strong className="text-[#2c141a]">Batasan Akses:</strong> Hanya dapat mengakses SK KP final yang sudah berstatus SK Terbit pada OPD terkait.
                 </div>
